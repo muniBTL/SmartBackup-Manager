@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+  <title>Smart Backup Manager</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Main">
+      <div class="brand">
+        <div class="brand-mark"><span class="icon" aria-hidden="true">inventory_2</span></div>
+        <div class="brand-name">Smart Backup</div>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <a href="#/dashboard" data-route="dashboard"><span class="icon" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
+        <a href="#/contents" data-route="contents"><span class="icon" aria-hidden="true">folder_open</span><span>Contents</span></a>
+        <a href="#/history" data-route="history"><span class="icon" aria-hidden="true">history</span><span>History</span></a>
+        <a href="#/settings" data-route="settings"><span class="icon" aria-hidden="true">settings</span><span>Settings</span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="mini-job" class="mini-job hidden" aria-live="polite"></div>
+        <div id="side-status" class="stack-sm hide-narrow"></div>
+      </div>
+    </aside>
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

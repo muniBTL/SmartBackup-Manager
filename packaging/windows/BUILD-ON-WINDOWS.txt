@@ -1,0 +1,38 @@
+Smart Backup Manager 1.0 - building the Windows program
+Developed and owned by Claudification by Muni
+=======================================================
+
+You do this once on the Windows laptop. It makes SmartBackupManager.exe.
+
+1. Install Python 3.12 from https://www.python.org/downloads/windows/
+   In the installer, tick "Add python.exe to PATH", then Install Now.
+
+2. Unzip this file somewhere simple, for example C:\SmartBackupManager-source
+   (right-click the zip > Extract All).
+
+3. Open that folder in File Explorer, click the address bar, type  powershell  and press Enter.
+
+4. In the PowerShell window, paste this line and press Enter:
+
+     powershell -ExecutionPolicy Bypass -File .\packaging\windows\build_windows.ps1
+
+   It downloads what it needs and builds the program (a few minutes).
+   At the end it prints:  Built: dist\SmartBackupManager\SmartBackupManager.exe
+
+5. The program is the folder  dist\SmartBackupManager
+   - Run SmartBackupManager.exe inside it.
+   - Keep the whole folder together; the .exe does not work on its own.
+   - You can move the folder (for example to C:\Program Files) and make a desktop
+     shortcut to SmartBackupManager.exe.
+
+If something goes wrong
+-----------------------
+- "py is not recognized": Python is not installed, or "Add python.exe to PATH" was not ticked.
+  Re-run the Python installer, choose Modify, and tick it.
+- The window does not open (Windows 10): install Microsoft's free
+  "Evergreen WebView2 Runtime", then run SmartBackupManager.exe again.
+- Windows SmartScreen warning on first run: click "More info" > "Run anyway".
+- Any other error: copy the red text from PowerShell and send it to the developer.
+
+The user manual is inside the app: Dashboard > Help.
+The backup drive must be formatted exFAT to be used by both a Mac and this PC.

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Backup Manager — User manual</title>
+<meta name="claude:search" content="User manual for Smart Backup Manager, a desktop app that makes incremental backups from Mac and Windows computers to an external drive. It explains setup, the Dashboard, running and resuming backups, restoring files, settings, verification and troubleshooting. A long single-column help page with a table of contents, tables and notes, in light and dark themes.">
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --text: #1c1b1f; --muted: #5f5c66; --line: #e3e1e8;
+          --accent: #3a5ba9; --box: #f4f3f8; --warn: #fff4d6; --warn-line: #e9c46a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16151a; --text: #e8e6ee; --muted: #a9a6b3; --line: #33313b; --accent: #a9c0ff; --box: #211f27;
+            --warn: #3a3116; --warn-line: #8a7333; }
+  }
+  /* a host page may force a theme with data-theme on the root */
+  :root[data-theme=dark] { color-scheme: dark; --bg: #16151a; --text: #e8e6ee; --muted: #a9a6b3; --line: #33313b;
+            --accent: #a9c0ff; --box: #211f27; --warn: #3a3116; --warn-line: #8a7333; }
+  :root[data-theme=light] { color-scheme: light; --bg: #ffffff; --text: #1c1b1f; --muted: #5f5c66; --line: #e3e1e8;
+            --accent: #3a5ba9; --box: #f4f3f8; --warn: #fff4d6; --warn-line: #e9c46a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 28px 80px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 44px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  a { color: var(--accent); }
+  code, .path { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; background: var(--box); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--box); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  .lead { color: var(--muted); font-size: 16px; margin: 0 0 20px; }
+  .btn { display: inline-block; font-weight: 600; font-size: 13px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--box); white-space: nowrap; }
+  .note, .warn { padding: 10px 14px; border-radius: 8px; margin: 14px 0; }
+  .note { background: var(--box); border-left: 4px solid var(--accent); }
+  .warn { background: var(--warn); border-left: 4px solid var(--warn-line); }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  nav.toc { background: var(--box); border-radius: 10px; padding: 14px 20px; margin: 20px 0; }
+  nav.toc ol { margin: 6px 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+  nav.toc li { margin: 2px 0; break-inside: avoid; }
+  ol.steps > li { margin: 6px 0; }
+  .meta { color: var(--muted); font-size: 13px; }
+  @media (max-width: 640px) { nav.toc ol { columns: 1; } main { padding: 20px 16px 60px; } }
+  @media print { nav.toc { break-after: page; } h2 { break-after: avoid; } .note, .warn, pre, table { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Smart Backup Manager — User manual</h1>
+<p class="lead">Version 1.0 · Developed and owned by Claudification by Muni</p>
+<p>Smart Backup Manager copies the folders you choose from your Mac or Windows PC to an external drive, and on
+every later backup copies only what is new or changed. Nothing is ever deleted from the drive: files you delete
+on the computer and older versions of changed files are kept, so you can always get them back.</p>
+
+<nav class="toc" aria-label="Contents">
+<strong>Contents</strong>
+<ol>
+  <li><a href="#start">Before you start</a></li>
+  <li><a href="#install">Installing and opening the app</a></li>
+  <li><a href="#setup">First-time setup</a></li>
+  <li><a href="#dashboard">The Dashboard</a></li>
+  <li><a href="#backup">Running a backup</a></li>
+  <li><a href="#resume">Unplugging, stopping and resuming</a></li>
+  <li><a href="#contents">Finding and restoring files</a></li>
+  <li><a href="#history">History and logs</a></li>
+  <li><a href="#app-settings">Settings</a></li>
+  <li><a href="#verify">Checking the backup (Verify)</a></li>
+  <li><a href="#computers">Several computers, one drive</a></li>
+  <li><a href="#drive">What is on the drive</a></li>
+  <li><a href="#eject">Ejecting the drive and exiting</a></li>
+  <li><a href="#troubleshooting">Troubleshooting</a></li>
+  <li><a href="#faq">Questions and answers</a></li>
+  <li><a href="#cli">Command line (advanced)</a></li>
+  <li><a href="#about">About</a></li>
+</ol>
+</nav>
+
+<!-- ===================================================================== -->
+<h2 id="start">1. Before you start</h2>
+<ul>
+  <li><strong>A computer:</strong> a Mac (Apple Silicon, macOS 14 or newer) or a Windows 10/11 PC.</li>
+  <li><strong>An external drive</strong> with enough free space for the folders you want to protect.
+    Format it as <strong>exFAT</strong> if you want to use it with both Mac and Windows. A Mac-only drive
+    (APFS) works on Macs; an NTFS drive works only on Windows (a Mac can read but not write NTFS).
+    The app tells you on the Dashboard if the drive's format limits where it can be used.</li>
+  <li><strong>Mac only — Full Disk Access (recommended):</strong> macOS protects some folders (for example
+    Desktop, Documents, Mail, Photos libraries). To back them up, open <em>System Settings › Privacy &amp; Security ›
+    Full Disk Access</em> and switch it on for <strong>Smart Backup Manager</strong>. If you skip this, the app
+    tells you which files were blocked and why.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="install">2. Installing and opening the app</h2>
+<h3>Mac</h3>
+<ol class="steps">
+  <li>Open <span class="path">SmartBackupManager-mac.dmg</span> and drag <strong>Smart Backup Manager</strong> onto
+    <strong>Applications</strong>.</li>
+  <li>Open it from Applications or Launchpad. The first time, macOS may say it cannot check the app:
+    Control-click (right-click) the app, choose <strong>Open</strong>, then <strong>Open</strong> again.</li>
+</ol>
+<h3>Windows</h3>
+<ol class="steps">
+  <li>Copy the <span class="path">SmartBackupManager</span> folder anywhere (for example <span class="path">C:\Program Files</span>
+    or your Documents).</li>
+  <li>Double-click <span class="path">SmartBackupManager.exe</span>. If SmartScreen warns you, choose
+    <em>More info › Run anyway</em>.</li>
+</ol>
+<p>The app opens in its own window. It works entirely on your computer: nothing is sent over the internet.</p>
+
+<!-- ===================================================================== -->
+<h2 id="setup">3. First-time setup</h2>
+<p>The first time you open the app, a three-step setup appears.</p>
+<ol class="steps">
+  <li><strong>Choose folders — "What should be backed up?"</strong> Tick common folders (Documents, Desktop,
+    Pictures…) or press <span class="btn">Add folder</span> to pick any folder. Everything inside a folder is included,
+    except things that are never worth backing up (caches, the Trash, <code>node_modules</code>, temporary files —
+    see <a href="#app-settings">Excluded files</a>).</li>
+  <li><strong>Choose drive — "Where should backups go?"</strong> Plug in your external drive and pick it from the
+    list (press <span class="btn">Refresh</span> if it is not shown yet). The note next to each drive tells you whether it
+    works with both Mac and Windows.</li>
+  <li><strong>Review — "Ready for the first backup".</strong> Check the folders, drive, format and free space.
+    Your files will go into <span class="path">SmartBackup/data/&lt;this computer's name&gt;/…</span> on the drive.
+    Press <span class="btn">Start first backup</span>: a preview shows what will be copied, then press <span class="btn">Start backup</span>.</li>
+</ol>
+<p class="note">The first backup copies everything and can take a while (hours for hundreds of gigabytes). You can
+stop it at any time and continue later — see <a href="#resume">Unplugging, stopping and resuming</a>.</p>
+
+<!-- ===================================================================== -->
+<h2 id="dashboard">4. The Dashboard</h2>
+<p>The Dashboard is the main screen. The menu on the left also has <strong>Contents</strong>, <strong>History</strong>
+and <strong>Settings</strong>; under it you see whether the drive is connected and this computer's name.</p>
+<h3>Buttons at the top</h3>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td><span class="btn">Help</span></td><td>Opens this manual. <span class="btn">Open in browser</span> shows it in your web browser, for example to print it.</td></tr>
+  <tr><td><span class="btn">Verify</span></td><td>Checks the backup on the drive (see <a href="#verify">Verify</a>).</td></tr>
+  <tr><td><span class="btn">Back up now</span></td><td>Shows a preview of what has changed, then starts the backup. Needs the drive connected.</td></tr>
+  <tr><td><span class="btn">Exit</span></td><td>Closes Smart Backup Manager. If a backup is running, it is stopped safely first (see <a href="#eject">Exiting</a>).</td></tr>
+</table>
+<h3>Status badge</h3>
+<table>
+  <tr><th>Badge</th><th>Meaning</th></tr>
+  <tr><td>Protected</td><td>The last backup finished with no problems.</td></tr>
+  <tr><td>Completed with errors</td><td>It finished, but some files could not be copied. See <em>Failed items</em>.</td></tr>
+  <tr><td>Stopped</td><td>You stopped the last backup. The rest is copied next time.</td></tr>
+  <tr><td>Interrupted</td><td>The last backup was cut off (drive unplugged, app or computer closed). Press <span class="btn">Resume backup</span>.</td></tr>
+  <tr><td>Failed</td><td>The backup could not run (for example not enough space). The message says why.</td></tr>
+  <tr><td>Drive not connected</td><td>Plug in your backup drive.</td></tr>
+  <tr><td>Working</td><td>A backup, verify or restore is running.</td></tr>
+</table>
+<h3>Banners</h3>
+<p>Coloured messages under the title tell you about anything that needs attention: the drive is not connected,
+the wrong drive is connected, a source folder is missing, the drive format, or a backup that did not finish
+(with a <span class="btn">Resume backup</span> button).</p>
+<h3>Sections</h3>
+<ul>
+  <li><strong>Backup job</strong> — from this computer's folders to the drive, and a summary of the last backup with
+    <span class="btn">View log</span>.</li>
+  <li><strong>Active transfer / Last task</strong> — while a backup runs: progress bar, files done and remaining,
+    speed, time left, the file being copied and recent files. <span class="btn">Stop</span> stops safely.</li>
+  <li><strong>Destination drive</strong> — how the drive's space is used (this computer's folders, other computers,
+    old versions, other files, free space) and <span class="btn">Safely eject</span>.</li>
+  <li><strong>Source folders</strong> — each folder with files and size backed up, failed files, and its status.
+    <em>Failed items</em> lists files that could not be copied with the reason and a <span class="btn">Retry now</span> button.</li>
+  <li><strong>Summary</strong> — files and folders backed up, old versions kept, and when the backup was last verified.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="backup">5. Running a backup</h2>
+<ol class="steps">
+  <li>Plug in your backup drive. The sidebar shows <em>Drive connected</em>.</li>
+  <li>Press <span class="btn">Back up now</span>. The app scans your folders (this only reads file names, sizes and
+    dates, so it is quick) and shows a <strong>preview</strong>: how many files are new, changed, deleted or unchanged,
+    how much will be copied, and the free space on the drive. <span class="btn">View files</span> lists them.</li>
+  <li>Press <span class="btn">Start backup</span>. Progress appears on the Dashboard. You can keep using your computer.</li>
+  <li>When it finishes, a message tells you how many files were new or updated.</li>
+</ol>
+<h3>What gets copied</h3>
+<ul>
+  <li><strong>New files</strong> are copied.</li>
+  <li><strong>Changed files</strong> are copied; the previous copy on the drive is kept as an <em>old version</em>.
+    A file whose contents did not really change (only its date) is not stored twice.</li>
+  <li><strong>Unchanged files</strong> are skipped.</li>
+  <li><strong>Files deleted on the computer</strong> stay on the drive, marked "Deleted on computer".</li>
+  <li><strong>Skipped:</strong> excluded items, shortcuts/aliases (symbolic links), and iCloud Drive or OneDrive files
+    that are "online only" (not downloaded to the computer). Download those first if you want them backed up.</li>
+</ul>
+<p class="note">Every file is copied safely: it is written to a temporary file, checked, and only then put in place,
+so a copy on the drive is never half-written. Each copy's fingerprint (SHA-256) is recorded for later checks.</p>
+
+<!-- ===================================================================== -->
+<h2 id="resume">6. Unplugging, stopping and resuming</h2>
+<p>You can stop a backup whenever you like — with <span class="btn">Stop</span>, with <span class="btn">Exit</span>, by
+closing the computer, or even by unplugging the drive. Nothing already copied is lost.</p>
+<ul>
+  <li>The app keeps a record on the drive of every file: <em>waiting</em>, <em>copied</em> or <em>failed</em>. When you
+    back up again, files already copied are skipped and the rest are copied.</li>
+  <li>Large files (32 MB and more) are saved in steps every 64 MB. If one is cut off, the next backup carries on from
+    the last step instead of starting that file again.</li>
+  <li>A small file on the drive, <span class="path">SmartBackup/backup-status.json</span>, records where the latest backup
+    stands: running, completed, stopped or interrupted; how far it got; and how many files and bytes are left.
+    It is updated every few seconds while a backup runs.</li>
+</ul>
+<h3>When you plug the drive in again</h3>
+<ol class="steps">
+  <li>The app recognises <em>your</em> backup drive, even if the computer gives it a slightly different name
+    (for example <span class="path">KMUNI 1</span> instead of <span class="path">KMUNI</span>) or another drive letter on Windows.</li>
+  <li>It reads <span class="path">backup-status.json</span>. If the last backup did not finish, the Dashboard shows
+    <em>"Last backup did not finish… It had copied X of Y files… N files still to copy"</em>.</li>
+  <li>Press <span class="btn">Resume backup</span>. Only the remaining files and anything changed since are copied.</li>
+</ol>
+<p class="warn">For the safest result, use <span class="btn">Safely eject</span> before unplugging (see <a href="#eject">Ejecting</a>).
+Unplugging during a backup is handled, but ejecting first protects the drive itself.</p>
+
+<!-- ===================================================================== -->
+<h2 id="contents">7. Finding and restoring files (Contents)</h2>
+<p><strong>Contents</strong> shows everything in the backup, for every computer that uses the drive.</p>
+<ol class="steps">
+  <li>Open a backed-up folder and browse into sub-folders. Use <em>Filter this folder</em> to find a name.</li>
+  <li>Click a file to <strong>preview</strong> it (pictures, videos, PDFs, text). Under <em>Versions</em> pick the
+    <em>Current backup copy</em> or the date of an earlier backup.</li>
+  <li><span class="btn">Show in Finder</span> (Mac) or <span class="btn">Show in Explorer</span> (Windows) opens the file's
+    location on the drive. <span class="btn">Save copy</span> saves just that file.</li>
+  <li>To restore several files or folders: tick them (or <em>Select all</em>), press
+    <span class="btn">Restore selected</span>, choose the folder to restore to (leave it empty for a new folder
+    <span class="path">SmartBackup Restores/&lt;date&gt;</span> in your home folder), and decide whether to replace files
+    that already exist there. Progress shows on the Dashboard.</li>
+</ol>
+<p class="note">Restored files keep their original names, even names that had to be stored differently on the drive
+(for example names containing <code>:</code> or <code>?</code>). Restored current copies are checked against their
+recorded fingerprint.</p>
+
+<!-- ===================================================================== -->
+<h2 id="history">8. History and logs</h2>
+<p><strong>History</strong> lists every backup, newest first: when it started, how long it took, whether it was full
+or incremental, how many files were new, updated, unchanged or failed, and its status. Choose <em>This computer</em> or
+<em>All computers</em>, or show <em>Errors only</em>. Click a run to read its log — a plain list of what was copied and
+any problems (file contents are never written to logs).</p>
+
+<!-- ===================================================================== -->
+<h2 id="app-settings">9. Settings</h2>
+<table>
+  <tr><th>Section</th><th>What you can do</th></tr>
+  <tr><td>Source folders</td><td><span class="btn">Add folder</span> or remove folders. Removing a folder stops future backups of it; its files already on the drive are kept.</td></tr>
+  <tr><td>Backup drive</td><td>See the chosen drive and its format; <span class="btn">Change drive</span> to use another one. Choosing a drive that has no backup starts a new backup there.</td></tr>
+  <tr><td>This computer</td><td>The name used for this computer's folder on the drive. Renaming starts a new folder; the old one stays on the drive.</td></tr>
+  <tr><td>Excluded files and folders</td><td>One pattern per line. A name such as <code>node_modules</code> or <code>*.tmp</code> matches anywhere; a path such as <code>Library/Caches</code> matches that folder. Press <span class="btn">Save</span>.</td></tr>
+  <tr><td>Verification</td><td>Choose <em>Quick</em> or <em>Full</em> checking and run <span class="btn">Verify now</span>.</td></tr>
+  <tr><td>About</td><td><span class="btn">About Smart Backup Manager</span> shows the software's name, version, and developer and owner. <span class="btn">User manual</span> opens this manual.</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2 id="verify">10. Checking the backup (Verify)</h2>
+<ul>
+  <li><strong>Quick</strong> checks that every file is present on the drive with the right size and date. Takes seconds.</li>
+  <li><strong>Full</strong> reads every file and compares its fingerprint (SHA-256) with the one recorded when it was
+    copied. It finds silent damage to the drive, and takes as long as reading the whole backup.</li>
+</ul>
+<p>Run <em>Full</em> now and then (for example monthly). Problems found are listed with the file names; back up again
+to replace damaged copies, and consider replacing a drive that keeps showing damage.</p>
+
+<!-- ===================================================================== -->
+<h2 id="computers">11. Several computers, one drive</h2>
+<p>Several Macs and Windows PCs can back up to the same drive (exFAT format). Each computer's files go into their own
+folder, <span class="path">SmartBackup/data/&lt;computer name&gt;/</span>, so they never mix. The Dashboard shows the space
+each computer uses, and Contents lets you browse and restore any computer's files — for example restore a Mac's
+files onto a Windows PC.</p>
+
+<!-- ===================================================================== -->
+<h2 id="drive">12. What is on the drive</h2>
+<pre><code>SmartBackup/
+  backup-status.json        where the latest backup of each computer stands (readable text)
+  data/&lt;Computer&gt;/&lt;Folder&gt;/  your files, in the same folder structure as on the computer
+  .sbm/                     hidden: the app's records
+    manifest.db             the list of every backed-up file and every backup run
+    versions/&lt;date time&gt;/   older versions of files that later changed
+    logs/                   one log per backup and verify
+    config.json, backup-id.json</code></pre>
+<p>The files under <span class="path">data</span> are ordinary files: you can open them directly from the drive with
+Finder or Explorer even without the app. <strong>Do not rename, move or delete anything inside
+<span class="path">SmartBackup</span></strong> — the app relies on it to know what is backed up.</p>
+
+<!-- ===================================================================== -->
+<h2 id="eject">13. Ejecting the drive and exiting</h2>
+<h3>Safely eject</h3>
+<p>On the Dashboard, under <em>Destination drive</em>, press <span class="btn">Safely eject</span> (available when no
+task is running). When the message <em>"Drive ejected. You can unplug it now."</em> appears, unplug the drive.</p>
+<h3>Exit</h3>
+<p>Press <span class="btn">Exit</span> at the top of the Dashboard and confirm. If a backup, verify or restore is
+running, you are asked whether to <em>Stop and exit</em>: the task stops after the current file, records where it
+stopped, and then the app closes. Closing the window also closes the app, but <span class="btn">Exit</span> is the
+safest way while a backup runs.</p>
+
+<!-- ===================================================================== -->
+<h2 id="troubleshooting">14. Troubleshooting</h2>
+<table>
+  <tr><th>You see</th><th>What to do</th></tr>
+  <tr><td>Backup drive not connected</td><td>Plug in the drive and wait a few seconds; the app checks every 5 seconds. If it still does not appear, check that the drive shows in Finder / Explorer.</td></tr>
+  <tr><td>Wrong drive connected</td><td>A different drive is mounted with the same name as your backup drive. Connect your backup drive — or, if you really want to use this drive, choose it in <em>Settings › Backup drive</em> to start a new backup on it.</td></tr>
+  <tr><td>Last backup did not finish</td><td>Press <span class="btn">Resume backup</span>. Files already copied are not copied again.</td></tr>
+  <tr><td>Not enough space</td><td>The preview shows how much is needed. Free space on the drive, remove a large folder from the backup, add exclusions, or use a bigger drive.</td></tr>
+  <tr><td>"macOS privacy protection blocked access"</td><td>Give the app Full Disk Access (see <a href="#start">Before you start</a>), then back up again.</td></tr>
+  <tr><td>Online-only files skipped</td><td>iCloud Drive / OneDrive files that are not downloaded are skipped. Download them (Finder: <em>Download Now</em>; OneDrive: <em>Always keep on this device</em>) and back up again.</td></tr>
+  <tr><td>A file "kept changing while being copied"</td><td>Another app was writing to it. It is copied on the next backup; close the app using it if it keeps happening.</td></tr>
+  <tr><td>"Name differs only by upper/lower case"</td><td>Two files such as <code>Photo.jpg</code> and <code>photo.jpg</code> are in the same folder, and the drive cannot tell them apart. Rename one of them.</td></tr>
+  <tr><td>Failed items</td><td>Open <em>Failed items</em> on the Dashboard to see each file and the reason, fix it (close the app using it, fix permissions), then <span class="btn">Retry now</span>.</td></tr>
+  <tr><td>"Open Smart Backup from the app"</td><td>The page was opened outside the app (for example an old browser tab). Open the Smart Backup Manager app instead.</td></tr>
+  <tr><td>"This backup was made by a newer version"</td><td>Another computer used a newer Smart Backup Manager on this drive. Install the newer version here too.</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2 id="faq">15. Questions and answers</h2>
+<h3>Does it delete anything from the drive?</h3>
+<p>No. Files deleted on the computer and old versions of changed files are all kept. To free space, delete old
+material yourself only with care — never inside <span class="path">SmartBackup/.sbm</span>.</p>
+<h3>Does it back up automatically?</h3>
+<p>No — you start each backup with <span class="btn">Back up now</span> (or <span class="btn">Resume backup</span>). The
+app reminds you when a backup did not finish.</p>
+<h3>Is the backup encrypted?</h3>
+<p>No. Files are stored as ordinary files so you can always open them. Keep the drive somewhere safe, or use a drive
+with hardware encryption.</p>
+<h3>How does it know what changed?</h3>
+<p>It compares each file's size, modified date and change time with what it recorded last time. If only the change time
+moved, it reads the file and compares fingerprints, so it copies only real changes.</p>
+<h3>Can I use the drive on another computer?</h3>
+<p>Yes. Install Smart Backup Manager there, choose the same drive, and that computer gets its own folder. You can also
+just open the files under <span class="path">SmartBackup/data</span> without the app.</p>
+
+<!-- ===================================================================== -->
+<h2 id="cli">16. Command line (advanced)</h2>
+<p>Everything can also be done from Terminal / PowerShell with the <code>smartbackup</code> command:</p>
+<pre><code>smartbackup drives                                        # list external drives
+smartbackup preview --dest /Volumes/MyDrive ~/Documents   # what would be copied
+smartbackup backup  --dest /Volumes/MyDrive ~/Documents   # back up (Ctrl-C stops safely)
+smartbackup status  --dest /Volumes/MyDrive               # where the latest backup stands
+smartbackup history --dest /Volumes/MyDrive               # list backups
+smartbackup verify  --dest /Volumes/MyDrive [--full]      # check the backup
+smartbackup browse  --dest /Volumes/MyDrive               # list what is backed up
+smartbackup restore --dest /Volumes/MyDrive --source-id 1 --path sub/file.txt --to ~/Restored</code></pre>
+
+<!-- ===================================================================== -->
+<h2 id="about">17. About</h2>
+<table>
+  <tr><td>Software</td><td><strong>Smart Backup Manager</strong></td></tr>
+  <tr><td>Version</td><td>1.0</td></tr>
+  <tr><td>Developer &amp; Owned by</td><td><strong>Claudification by Muni</strong></td></tr>
+</table>
+<p class="meta">The same details are shown in the app under <em>Settings › About › About Smart Backup Manager</em>.</p>
+</main>
+</body>
+</html>
