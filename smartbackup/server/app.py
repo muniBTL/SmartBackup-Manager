@@ -83,6 +83,10 @@ class CompareIn(BaseModel):
     ignore_system: bool = True
 
 
+class PickFolderIn(BaseModel):
+    start: str = ""
+
+
 class CompareExportIn(BaseModel):
     folder: Optional[str] = None  # default: the Downloads folder
 
@@ -103,6 +107,8 @@ def create_app(store: Optional[SettingsStore] = None, token: Optional[str] = Non
     app = FastAPI(title=APP_NAME, version=__version__)
     app.state.store, app.state.bus, app.state.jobs, app.state.token = store, bus, jobs, token
     app.state.on_quit = on_quit
+    app.state.pick_folder = None  # main.py sets it once the native window exists
+    pick_lock = threading.Lock()
 
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
@@ -270,6 +276,24 @@ def create_app(store: Optional[SettingsStore] = None, token: Optional[str] = Non
                 "reason": "stopped" if last_run["status"] == "cancelled" else "interrupted",
                 "run_id": last_run["id"], "at": last_run["finished_at"] or last_run["started_at"],
                 "from": "manifest"}
+
+    @app.post("/api/pick-folder")
+    def pick_folder(body: Optional[PickFolderIn] = None):
+        """Open the native folder dialog (Finder / File Explorer) of the app window and wait for the choice.
+        Done here rather than through pywebview's JavaScript bridge, which the page's Content-Security-Policy
+        (no 'unsafe-eval') does not allow. available: false in a plain browser: the page then asks for a path."""
+        picker = app.state.pick_folder
+        if picker is None:
+            return {"available": False, "path": None}
+        if not pick_lock.acquire(blocking=False):
+            raise BackupError("A folder dialog is already open")
+        try:
+            start = body.start if body else ""
+            start = start if start and os.path.isdir(os.path.expanduser(start)) else ""
+            path = picker(os.path.expanduser(start) if start else "")
+        finally:
+            pick_lock.release()
+        return {"available": True, "path": path or None}
 
     @app.get("/api/drives")
     def get_drives():

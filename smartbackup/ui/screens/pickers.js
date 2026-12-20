@@ -9,6 +9,11 @@ export async function chooseFolder(title = "Add a folder to back up", start = ""
   if (native) {
     try { return await native(start); } catch (e) { toast(String(e), "error"); return null; }
   }
+  // The app window's own folder dialog, opened by the server (works whatever the page's script policy).
+  try {
+    const r = await post("/api/pick-folder", { start: start || "" });
+    if (r.available) return r.path || null;
+  } catch (e) { toast(e.message, "error"); return null; }
   let suggestions = [];
   try { suggestions = await get("/api/suggested-folders"); } catch (_) { /* optional */ }
   return new Promise((resolve) => {

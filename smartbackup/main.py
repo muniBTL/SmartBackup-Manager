@@ -87,6 +87,7 @@ def main(argv=None) -> int:
         bridge = Bridge()
         bridge._window = window["w"] = webview.create_window(APP_NAME, url, js_api=bridge,
                                                              width=1200, height=820, min_size=(900, 600))
+        app.state.pick_folder = bridge.pick_folder  # Browse... buttons use it via /api/pick-folder
         webview.start()
     server.should_exit = True
     thread.join(timeout=5)

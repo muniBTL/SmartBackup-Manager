@@ -251,3 +251,17 @@ def test_compare_does_not_block_backup_jobs(client, app, pair):
     assert app.state.jobs.current is None
     wait_compare(app)
     assert client.get("/api/state").json()["jobs"] == {"current": None, "last": None}
+
+
+def test_pick_folder_uses_the_window_dialog(client, app, tmp_path):
+    """Browse... asks the server to open the app window's native dialog (pywebview's JS bridge is
+    blocked by the page's Content-Security-Policy, so the page cannot call it directly)."""
+    assert client.post("/api/pick-folder", json={}).json() == {"available": False, "path": None}
+    calls = []
+    app.state.pick_folder = lambda start: calls.append(start) or str(tmp_path)
+    r = client.post("/api/pick-folder", json={"start": str(tmp_path)}).json()
+    assert r == {"available": True, "path": str(tmp_path)} and calls == [str(tmp_path)]
+    client.post("/api/pick-folder", json={"start": str(tmp_path / "gone")})
+    assert calls[-1] == ""                                   # a start folder that does not exist is dropped
+    app.state.pick_folder = lambda start: None               # dialog cancelled
+    assert client.post("/api/pick-folder").json() == {"available": True, "path": None}
