@@ -14,8 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build and attach to (for example v1.2)"
+        description: "Release tag to attach the build to (for example v1.2)"
         required: true
+      ref:
+        description: "Source to build, if not the tag itself (a branch or commit, e.g. main). Its version must match the tag."
+        required: false
 
 permissions:
   contents: write   # to attach the zip to the release
@@ -29,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.ref || env.TAG }}
 
       - uses: actions/setup-python@v5
         with:

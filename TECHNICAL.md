@@ -393,7 +393,8 @@ powershell -File packaging\windows\build_windows.ps1   # on Windows: dist\SmartB
 The UI folder (including `help/`) is bundled with `--add-data`, so new UI files need no packaging change.
 
 **Windows build on GitHub** (`.github/workflows/windows-build.yml`). Publishing a GitHub release starts it on
-`windows-latest`; you can also run it by hand from *Actions > Windows build > Run workflow* with a tag. It:
+`windows-latest`; you can also run it by hand from *Actions > Windows build > Run workflow* with a tag (and,
+optionally, a *ref* to build instead of the tag, such as `main`, whose version must match). It:
 1. Checks out the tag and runs the whole test suite on Windows with Python 3.12.
 2. Builds with `build_windows.ps1` (reusing a `.venv-win` it creates first).
 3. Starts the `.exe` with `--no-window --insecure-no-token` and checks that `/api/about` reports the tag's version.
