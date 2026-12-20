@@ -79,9 +79,12 @@ def diff(
         elif state == "missing_at_source":
             result.reappeared.append(rel)
             result.ctime_fill.append(rec)
-        elif rec.ctime_ns and row["ctime_ns"] is None:
+        elif rec.ctime_ns and (row["ctime_ns"] is None or (row["ctime_ns"] < 0) != (rec.ctime_ns < 0)):
+            # First run since change times were recorded, or since their kind changed: Windows change
+            # times are stored negated, so creation times recorded by earlier versions (positive) are
+            # refreshed here rather than making every file look changed.
             result.unchanged += 1
-            result.ctime_fill.append(rec)  # first run since change times were recorded
+            result.ctime_fill.append(rec)
         elif rec.ctime_ns and row["ctime_ns"] != rec.ctime_ns and prev_sha:
             result.to_check.append(CopyItem(rec, CHECK, had_backup=True, prev_sha=prev_sha))
         else:

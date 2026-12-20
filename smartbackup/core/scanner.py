@@ -17,6 +17,7 @@ class FileRecord:
     size: int
     mtime_ns: int
     ctime_ns: int = 0  # change time: also moves when a file is edited and its mtime is put back
+                       # (system.change_time_ns: negated on Windows, 0 when unknown)
 
 
 @dataclass
@@ -122,7 +123,7 @@ def scan(
                 except OSError as e:
                     result.errors.append((rel, describe_os_error(e)))
                     continue
-                result.files[rel] = FileRecord(rel, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                result.files[rel] = FileRecord(rel, st.st_size, st.st_mtime_ns, system.change_time_ns(entry.path, st))
                 count += 1
                 if on_progress is not None and count % 1000 == 0:
                     on_progress(count)

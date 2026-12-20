@@ -213,3 +213,42 @@ def test_manifest_files_under_escapes_like(tmp_path):
         run = m.create_run("full")
         m.set_pending(sid, [FileRecord(p, 1, 1) for p in ["a_b/x", "aXb/y", "a_b", "a_bc/z"]], run)
         assert [r["rel_path"] for r in m.files_under(sid, "a_b")] == ["a_b", "a_b/x"]
+
+
+# -- change times ---------------------------------------------------------------
+def _ct_rec(rel, ctime):
+    return FileRecord(rel, 5, 1_000, ctime)
+
+
+def _ct_row(ctime, sha="abc"):
+    return {"state": "backed_up", "sha256": sha, "size": 5, "mtime_ns": 1_000, "ctime_ns": ctime}
+
+
+def test_change_time_of_another_kind_is_refreshed_not_checked():
+    """Windows change times are stored negated. Creation times recorded by earlier versions (positive)
+    are refreshed on the first run, not treated as edits (which would re-read every file)."""
+    res = diff({"a": _ct_rec("a", -500)}, {"a": _ct_row(123)})
+    assert not res.to_check and [r.rel_path for r in res.ctime_fill] == ["a"] and res.unchanged == 1
+    res = diff({"a": _ct_rec("a", -500)}, {"a": _ct_row(-400)})      # same kind, moved: a real change
+    assert [i.record.rel_path for i in res.to_check] == ["a"]
+    res = diff({"a": _ct_rec("a", 0)}, {"a": _ct_row(123)})          # unknown (FAT/exFAT): no check
+    assert not res.to_check and not res.ctime_fill and res.unchanged == 1
+
+
+def test_change_time_on_this_system(tmp_path):
+    from smartbackup.core import system
+    f = write(tmp_path / "f.txt", "aaaa")
+    st = f.stat()
+    before = system.change_time_ns(str(f), st)
+    assert before != 0
+    if os.name == "nt":
+        assert before < 0              # negated NTFS change time
+    else:
+        assert before == st.st_ctime_ns
+    import time
+    time.sleep(0.05)
+    write(f, "bbbb")
+    os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))  # contents edited, date put back
+    st2 = f.stat()
+    assert st2.st_mtime_ns == st.st_mtime_ns
+    assert system.change_time_ns(str(f), st2) != before

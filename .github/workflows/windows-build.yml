@@ -1,7 +1,8 @@
 # Build the Windows program on a GitHub Windows machine and attach it to the release.
 #
-# Runs by itself when a release is published. To run it by hand (for example for an existing
-# release): GitHub > Actions > "Windows build" > Run workflow, and type the release tag (v1.2).
+# Runs by itself when a release is published. To run it by hand: GitHub > Actions > "Windows build" >
+# Run workflow, and type the release tag (v1.2) to build and attach to it. Leave the tag empty for a
+# test build of the chosen branch: tests + .exe, kept with the run only (nothing attached).
 #
 # Steps: run all tests on Windows -> build SmartBackupManager.exe with
 # packaging/windows/build_windows.ps1 -> start the .exe once to check it answers ->
@@ -14,8 +15,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to attach the build to (for example v1.2)"
-        required: true
+        description: "Release tag to attach the build to (for example v1.2). Empty: test build only."
+        required: false
       ref:
         description: "Source to build, if not the tag itself (a branch or commit, e.g. main). Its version must match the tag."
         required: false
@@ -32,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || env.TAG }}
+          ref: ${{ inputs.ref || env.TAG || github.ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -67,13 +68,14 @@ jobs:
           if (-not $about) { throw "SmartBackupManager.exe did not answer within 60 seconds" }
           Write-Host "Started OK: $($about.name) $($about.version) on $($about.os)"
           $want = "$env:TAG".TrimStart("v")
-          if ($about.version -ne $want) { throw "The program says version $($about.version), but the tag is $env:TAG" }
+          if ($want -and $about.version -ne $want) { throw "The program says version $($about.version), but the tag is $env:TAG" }
 
       - name: Zip the program
         id: zip
         shell: pwsh
         run: |
-          $name = "SmartBackupManager-$("$env:TAG".TrimStart('v'))-windows.zip"
+          $ver = if ($env:TAG) { "$env:TAG".TrimStart('v') } else { (python -c "import smartbackup; print(smartbackup.__version__)") + "-test" }
+          $name = "SmartBackupManager-$ver-windows.zip"
           Compress-Archive -Path "dist\SmartBackupManager" -DestinationPath $name
           "name=$name" >> $env:GITHUB_OUTPUT
 
@@ -84,6 +86,7 @@ jobs:
           path: ${{ steps.zip.outputs.name }}
 
       - name: Attach the zip to the release
+        if: env.TAG != ''
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

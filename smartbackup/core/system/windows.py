@@ -109,3 +109,73 @@ def is_cloud_placeholder_name(name: str) -> bool:
 def is_cloud_placeholder_stat(st: os.stat_result) -> bool:
     """OneDrive Files On-Demand: online-only files would be downloaded if read."""
     return bool(getattr(st, "st_file_attributes", 0) & _PLACEHOLDER_ATTRS)
+
+
+# -- change time ---------------------------------------------------------------
+# os.stat's st_ctime is the *creation* time on Windows, which does not move when a file is edited.
+# NTFS keeps a real change time (FILE_BASIC_INFO.ChangeTime); read it with GetFileInformationByHandleEx.
+_FILE_READ_ATTRIBUTES = 0x80
+_FILE_SHARE_ALL = 0x1 | 0x2 | 0x4                 # read, write, delete: never blocks other programs
+_OPEN_EXISTING = 3
+_FILE_FLAG_BACKUP_SEMANTICS = 0x02000000          # needed to open folders; harmless for files
+_FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000        # do not follow links
+_FILE_BASIC_INFO_CLASS = 0
+_EPOCH_AS_FILETIME = 116444736000000000           # 1970-01-01 in 100 ns units since 1601
+_k32 = None
+
+
+def _kernel32():
+    global _k32
+    if _k32 is None:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                  wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        k.CreateFileW.restype = wintypes.HANDLE
+        k.GetFileInformationByHandleEx.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k.GetFileInformationByHandleEx.restype = wintypes.BOOL
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        k.CloseHandle.restype = wintypes.BOOL
+        _k32 = k
+    return _k32
+
+
+def _long_path(path: str) -> str:
+    """The extended-length form of path, so paths longer than 260 characters work too."""
+    path = os.path.abspath(path)
+    if path.startswith("\\\\?\\"):
+        return path
+    if path.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + path[2:]
+    return "\\\\?\\" + path
+
+
+def change_time_ns(path: str, st: os.stat_result) -> int:
+    """The file's NTFS change time, stored *negated* so the manifest can tell it apart from the creation
+    times that earlier versions recorded (see differ.py). 0 when unknown (FAT/exFAT, or it cannot be read):
+    the change-time check is then skipped for the file."""
+    import ctypes
+
+    class FILE_BASIC_INFO(ctypes.Structure):
+        _fields_ = [("CreationTime", ctypes.c_longlong), ("LastAccessTime", ctypes.c_longlong),
+                    ("LastWriteTime", ctypes.c_longlong), ("ChangeTime", ctypes.c_longlong),
+                    ("FileAttributes", ctypes.c_ulong)]
+
+    try:
+        k = _kernel32()
+        h = k.CreateFileW(_long_path(path), _FILE_READ_ATTRIBUTES, _FILE_SHARE_ALL, None, _OPEN_EXISTING,
+                          _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT, None)
+        if h is None or h == ctypes.c_void_p(-1).value:
+            return 0
+        try:
+            info = FILE_BASIC_INFO()
+            if not k.GetFileInformationByHandleEx(h, _FILE_BASIC_INFO_CLASS, ctypes.byref(info), ctypes.sizeof(info)):
+                return 0
+        finally:
+            k.CloseHandle(h)
+    except (OSError, AttributeError, ValueError):
+        return 0
+    if info.ChangeTime <= 0:
+        return 0
+    return -((info.ChangeTime - _EPOCH_AS_FILETIME) * 100)

@@ -1,6 +1,6 @@
 # Smart Backup Manager — Technical documentation
 
-Version 1.2 · Developed and owned by Claudification by Muni
+Version 1.2.1 · Developed and owned by Claudification by Muni
 
 This document explains how Smart Backup Manager is built, so a developer can change, tune or extend it.
 For how to *use* the app, see the user manual: [smartbackup/ui/help/user-manual.html](smartbackup/ui/help/user-manual.html)
@@ -50,7 +50,7 @@ Backup Manager/
     macos/build_macos.sh         builds dist/Smart Backup Manager.app and dist/SmartBackupManager-mac.dmg
     windows/build_windows.ps1    builds dist\SmartBackupManager\SmartBackupManager.exe
   smartbackup/
-    __init__.py                  APP_NAME, __version__ ("1.2"), DEVELOPER
+    __init__.py                  APP_NAME, __version__ ("1.2.1"), DEVELOPER
     main.py                      starts uvicorn + pywebview window; Exit hook; folder-picker bridge
     cli.py                       `smartbackup` command line
     core/
@@ -202,7 +202,7 @@ Status values: `completed`, `cancelled` (Stop / Exit), `failed` (with `message`)
 | state `pending` / `failed` | `retry` → copy (or recover, see above) |
 | size or mtime differ | `modified` → copy, old copy to `versions/` (unless contents identical) |
 | row `missing_at_source`, file back unchanged | `reappeared` → `backed_up`, no copy |
-| same size+mtime, row has no ctime | unchanged; ctime recorded (`ctime_fill`) |
+| same size+mtime, row has no ctime, or one of the other kind (Windows: negated change time vs an older positive creation time) | unchanged; ctime recorded (`ctime_fill`) |
 | same size+mtime, ctime differs | `check` → hash source, compare with recorded sha256 |
 | same | unchanged |
 | row, but file not scanned | `missing` → `missing_at_source` (not if under an unreadable folder) |
@@ -345,7 +345,7 @@ Help: `help/user-manual.html` is a self-contained page (own CSS, light/dark, pri
 | `STALE_SECONDS` | 60 s | core/status.py | no heartbeat for this long = interrupted |
 | `QUIT_JOB_WAIT_SECONDS` | 30 s | server/app.py | Exit waits this long for a stopped job |
 | poll interval | 5 s idle, 15 s busy | ui/app.js | how fast a plugged-in drive is noticed |
-| `version` / `__version__` | 1.2 | pyproject.toml, smartbackup/__init__.py | keep both in step |
+| `version` / `__version__` | 1.2.1 | pyproject.toml, smartbackup/__init__.py | keep both in step |
 | `DEVELOPER` | Claudification by Muni | smartbackup/__init__.py | shown in About |
 
 Per-computer settings live in `~/Library/Application Support/SmartBackup/settings.json` (Mac) or
@@ -393,8 +393,8 @@ powershell -File packaging\windows\build_windows.ps1   # on Windows: dist\SmartB
 The UI folder (including `help/`) is bundled with `--add-data`, so new UI files need no packaging change.
 
 **Windows build on GitHub** (`.github/workflows/windows-build.yml`). Publishing a GitHub release starts it on
-`windows-latest`; you can also run it by hand from *Actions > Windows build > Run workflow* with a tag (and,
-optionally, a *ref* to build instead of the tag, such as `main`, whose version must match). It:
+`windows-latest`; you can also run it by hand from *Actions > Windows build > Run workflow* with a tag (empty: a test
+build, kept with the run only), and optionally a *ref* to build instead of the tag, such as `main`, whose version must match). It:
 1. Checks out the tag and runs the whole test suite on Windows with Python 3.12.
 2. Builds with `build_windows.ps1` (reusing a `.venv-win` it creates first).
 3. Starts the `.exe` with `--no-window --insecure-no-token` and checks that `/api/about` reports the tag's version.
@@ -437,11 +437,14 @@ Fixtures in `conftest.py` give a `src` folder, a `dest` "drive" and a fixed comp
 - Old versions are kept forever (`version_retention = "all"`); there is no pruning yet.
 - The backup is not encrypted.
 - Re-hashing a resumed partial reads its prefix back from the drive once (hash state cannot be saved).
-- **Windows:** `st_ctime` is the *creation* time there, not the change time, so the ctime check (§4.3) that
-  catches an edit whose modified date was put back does not work on Windows. Such an edit is backed up the next
-  time the file's size or date changes. The two tests for it are skipped on Windows, along with Mac-only tests
-  (names with `? : " |`, iCloud placeholders, chmod-unreadable folders, and unplug simulated by renaming the
-  drive folder). Everything else, including Compare and Copy / Merge, passes on Windows in the GitHub build.
+- **Change time on Windows** (since 1.2.1). `st_ctime` is the *creation* time on Windows, so
+  `system.change_time_ns()` reads the NTFS change time instead (`GetFileInformationByHandleEx`, one handle per file
+  while scanning).
+  - It is stored **negated**, so the differ can tell it from creation times recorded by earlier versions. Those
+    are refreshed on the first run (`ctime_fill`), not treated as edits.
+  - It is `0` (unknown, check skipped) on FAT/exFAT sources, which keep no change time.
+  - Mac-only tests skip on Windows: names with `? : " |`, iCloud placeholders, chmod-unreadable folders, and an
+    unplug simulated by renaming the drive folder. Everything else passes on Windows in the GitHub build.
 - Compare folders keeps its results in memory (one entry per file); very large trees (millions of files) use a
   lot of memory. Results are lost when the app closes; save the report to keep them.
 - Copy / Merge never deletes, so it cannot make an exact mirror (files only in the target stay).

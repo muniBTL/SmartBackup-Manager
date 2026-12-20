@@ -103,3 +103,8 @@ def is_cloud_placeholder_name(name: str) -> bool:
 def is_cloud_placeholder_stat(st: os.stat_result) -> bool:
     """Newer macOS marks iCloud files not downloaded as dataless; reading one would download it."""
     return bool(getattr(st, "st_flags", 0) & SF_DATALESS)
+
+
+def change_time_ns(path: str, st: os.stat_result) -> int:
+    """The file's change time (st_ctime: moves on any edit or metadata change)."""
+    return st.st_ctime_ns

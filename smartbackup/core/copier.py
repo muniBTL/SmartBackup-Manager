@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+from . import system
 from .config import CHUNK_SIZE, TMP_SUFFIX
 from .errors import Cancelled, SourceChanged
 
@@ -210,7 +211,8 @@ def safe_copy(
     except OSError:
         pass  # exFAT and some drives reject flags or permissions; contents are what matter
     _fsync_dir(dst.parent)
-    return CopyResult(digest, before.st_size, before.st_mtime_ns, versioned, before.st_ctime_ns, start)
+    return CopyResult(digest, before.st_size, before.st_mtime_ns, versioned,
+                      system.change_time_ns(str(src), before), start)
 
 
 def _same_contents(dst: Path, digest: str, size: int, existing_sha: Optional[str], check_existing: bool,

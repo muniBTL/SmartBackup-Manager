@@ -38,7 +38,7 @@ def client(app):
 def test_about(client):
     a = client.get("/api/about").json()
     assert (a["name"], a["version"], a["developer"], a["owner"]) == (
-        "Smart Backup Manager", "1.2", "Claudification by Muni", "Claudification by Muni")
+        "Smart Backup Manager", "1.2.1", "Claudification by Muni", "Claudification by Muni")
     assert (APP_NAME, __version__, DEVELOPER) == (a["name"], a["version"], a["developer"])
 
 
@@ -55,7 +55,7 @@ def test_user_manual_is_served_and_complete(client):
     for anchor in ("start", "setup", "dashboard", "backup", "resume", "contents", "app-settings", "verify",
                    "eject", "troubleshooting", "about", "compare"):
         assert f'id="{anchor}"' in page
-    assert "Claudification by Muni" in page and "Version 1.2" in page
+    assert "Claudification by Muni" in page and "Version 1.2.1" in page
 
 
 def test_help_open_uses_browser(client, monkeypatch):
