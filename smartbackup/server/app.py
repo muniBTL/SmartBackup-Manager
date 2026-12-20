@@ -32,6 +32,7 @@ from ..core.runner import BackupJob
 from ..core import status as status_file
 from ..core.verifier import verify
 from ..core.comparer import COMPARE_MODES, STATUSES, Comparison, validate_pair
+from ..core.syncer import Sync, plan as sync_plan
 from .events import EventBus, sse_stream
 from .jobs import Job, JobManager
 
@@ -85,6 +86,11 @@ class CompareIn(BaseModel):
 
 class PickFolderIn(BaseModel):
     start: str = ""
+
+
+class SyncIn(BaseModel):
+    direction: str  # to_destination or to_source
+    scope: str      # missing, incomplete or all
 
 
 class CompareExportIn(BaseModel):
@@ -531,7 +537,7 @@ def create_app(store: Optional[SettingsStore] = None, token: Optional[str] = Non
     # verify or restore, and it does not appear in the backup job card.
     compares = JobManager(bus)
     app.state.compares = compares
-    compare_state: dict = {"last": None}  # the finished Comparison, kept for paging and export
+    compare_state: dict = {"last": None, "sync": None}  # last Comparison (for paging, export, copy); last copy result
 
     def compare_result() -> Comparison:
         c = compare_state["last"]
@@ -569,14 +575,45 @@ def create_app(store: Optional[SettingsStore] = None, token: Optional[str] = Non
         last = compare_state["last"]
         return {"running": cur is not None,
                 "job": cur.to_dict() if cur else None,
-                "summary": last.summary if last is not None and last.summary else None}
+                "summary": last.summary if last is not None and last.summary else None,
+                "sync": compare_state["sync"]}
+
+    @app.post("/api/compare/sync/preview")
+    def preview_sync(body: SyncIn):
+        """What Copy / Merge would do, from the last comparison. Writes nothing."""
+        p = sync_plan(compare_result(), body.direction, body.scope)
+        p["action_count"] = len(p.pop("actions"))
+        return p
+
+    @app.post("/api/compare/sync", status_code=202)
+    def start_sync(body: SyncIn):
+        """Copy missing and/or differing files one way. Files only in the target are kept; replaced
+        files are moved to <target>/.compare-replaced/<date time>/ first."""
+        c = compare_result()
+
+        def prepare(job: Job) -> None:
+            job.payload = Sync(c, body.direction, body.scope, cancel=job.cancel, on_event=bus.publish)
+            if not job.payload.plan["actions"]:
+                raise BackupError("Nothing to copy for this choice")
+
+        def work(job: Job) -> dict:
+            try:
+                result = job.payload.run()
+            except Exception as e:  # never leave the page waiting
+                result = {"type": "sync", "status": "failed", "message": str(e)}
+                bus.publish({**result, "type": "sync_done", "job": "compare"})
+            compare_state["sync"] = {**result, "finished_at": now_iso()}
+            return result
+
+        job = compares.start("sync", work, prepare)
+        return {"job": job.to_dict()}
 
     @app.post("/api/compare/cancel")
     def cancel_compare():
         job = compares.cancel_current()
         if job is None:
-            raise KeyError("No comparison is running")
-        return {"cancelling": "compare"}
+            raise KeyError("No comparison or copy is running")
+        return {"cancelling": job.kind}
 
     def _filter(rows: list, status: str, q: str, folder: Optional[str], key: str = "path") -> list:
         wanted = {s for s in (status or "").split(",") if s}

@@ -1,7 +1,7 @@
 // Compare two folders: a source (master copy) against a destination. Read-only on both sides.
 // Choose the folders, press "Compare now", watch progress, then read the summary, the
 // folder-by-folder breakdown and every file's result; the full report can be saved as CSV + text.
-import { toast, go } from "../app.js";
+import { toast, go, modal } from "../app.js";
 import { get, post, listen } from "../api.js";
 import { esc, bytes, count, plural, duration, icon, badge, debounce } from "../util.js";
 import { chooseFolder } from "./pickers.js";
@@ -47,7 +47,7 @@ export function mount(root) {
   root.innerHTML = `<div class="page" id="cmp">
     <header class="page-head">
       <div class="stack-sm"><h1>Compare two folders</h1>
-        <p class="muted small">Check that a copy matches its master. Every folder and file is compared; nothing is changed in either folder.</p></div>
+        <p class="muted small">Check that a copy matches its master. Every folder and file is compared without changing anything; Copy / Merge then fixes the differences when you ask.</p></div>
       <div class="row wrap"><button class="btn ghost" id="cmp-back">${icon("arrow_back", "sm")}Dashboard</button></div>
     </header>
 
@@ -124,6 +124,7 @@ export function mount(root) {
     if (ui.running) return;
     syncInputs();
     if (!ui.source || !ui.destination) return toast("Choose both a source and a destination folder.", "warning");
+    ui.task = "compare";
     ui.running = true; ui.progress = { phase: "scan_source", scanned: 0 }; ui.startedAt = Date.now();
     renderControls(); renderProgress();
     $("#cmp-results").classList.add("hidden");  // before the request: a tiny comparison can finish first
@@ -137,7 +138,7 @@ export function mount(root) {
   }
 
   async function stop() {
-    try { await post("/api/compare/cancel"); toast("Stopping the comparison…"); }
+    try { await post("/api/compare/cancel"); toast(ui.task === "sync" ? "Stopping after the current file…" : "Stopping the comparison…"); }
     catch (e) { toast(e.message, "error"); }
   }
 
@@ -146,14 +147,15 @@ export function mount(root) {
     if (!ui.running) { el.classList.add("hidden"); el.innerHTML = ""; return; }
     const p = ui.progress || {};
     const phases = { scan_source: "Listing the source folder", scan_destination: "Listing the destination folder",
-                     contents: "Comparing file contents" };
-    const pct = p.phase === "contents" && p.bytes_total ? Math.round((100 * p.bytes_done) / p.bytes_total)
-      : p.phase === "contents" && !p.bytes_total ? 100 : null;
-    const detail = p.phase === "contents"
-      ? `${count(p.files_done || 0)} of ${plural(p.files_total || 0, "file")} · ${bytes(p.bytes_done || 0)} of ${bytes(p.bytes_total || 0)} read`
-      : `${count(p.scanned || 0)} items found`;
+                     contents: "Comparing file contents", copy: "Copying files" };
+    const counted = p.phase === "contents" || p.phase === "copy";
+    const pct = counted && p.bytes_total ? Math.round((100 * p.bytes_done) / p.bytes_total)
+      : counted && p.files_total && !p.bytes_total ? Math.round((100 * p.files_done) / p.files_total) : null;
+    const detail = counted
+      ? `${count(p.files_done || 0)} of ${plural(p.files_total || 0, "file")} · ${bytes(p.bytes_done || 0)} of ${bytes(p.bytes_total || 0)} ${p.phase === "copy" ? "copied" : "read"}`
+      : p.phase ? `${count(p.scanned || 0)} items found` : "Starting…";
     el.classList.remove("hidden");
-    el.innerHTML = `<h2>Comparing…</h2><article class="card">
+    el.innerHTML = `<h2>${ui.task === "sync" ? "Copying…" : "Comparing…"}</h2><article class="card">
       <div class="spread"><div class="row"><div class="tile-icon sm info">${icon("search")}</div>
         <div class="stack-sm" style="gap:0"><strong>${esc(phases[p.phase] || "Working")}</strong><span class="small muted mono">${esc(detail)}</span></div></div>
         <div class="row"><span class="mono muted small">${esc(duration((Date.now() - (ui.startedAt || Date.now())) / 1000))}</span>
@@ -187,7 +189,9 @@ export function mount(root) {
     el.innerHTML = `
       <div class="spread"><h2>Result</h2>
         <div class="row wrap"><button class="btn secondary" id="cmp-export">${icon("description", "sm")}Save full report</button>
-          <button class="btn secondary" id="cmp-again">${icon("refresh", "sm")}Compare again</button></div></div>
+          <button class="btn secondary" id="cmp-again">${icon("refresh", "sm")}Compare again</button>
+          <button class="btn primary" id="cmp-sync" ${s.status === "completed" ? "" : "disabled"} title="Copy missing or incomplete files from one folder to the other">${icon("restore", "sm")}Copy / Merge…</button></div></div>
+      ${syncBanner(ui.lastSync)}
       <div class="banner ${verdict[0]} cmp-verdict">${icon(verdict[1])}<div class="grow"><strong>${esc(verdict[2])}</strong> ${esc(verdict[3])}</div></div>
       <article class="card tight">
         <dl class="kv cmp-kv">
@@ -229,6 +233,9 @@ export function mount(root) {
       </section>`;
     $("#cmp-export").onclick = exportReport;
     $("#cmp-again").onclick = () => start();
+    $("#cmp-sync").onclick = () => openSyncDialog(s);
+    const dismiss = $("#cmp-sync-dismiss");
+    if (dismiss) dismiss.onclick = () => { ui.lastSync = null; $("#cmp-sync-banner").remove(); };
     el.querySelectorAll("[data-ffs]").forEach(b => (b.onclick = () => {
       ui.folderFilterStatus = b.dataset.ffs;
       el.querySelectorAll("[data-ffs]").forEach(x => x.setAttribute("aria-selected", x === b));
@@ -357,6 +364,138 @@ export function mount(root) {
     } catch (e) { toast(e.message, "error"); }
   }
 
+  // ------------------------------------------------------------ copy / merge
+  const SIDE = { source: "Source (master)", destination: "Destination" };
+
+  function syncBanner(r) {
+    if (!r) return "";
+    const dir = r.direction === "to_source" ? "Destination → Source" : "Source → Destination";
+    const kind = r.status === "completed" && !r.failed_count ? "success" : r.status === "completed" ? "warning" : "error";
+    const head = r.status === "completed" ? "Copy finished" : r.status === "cancelled" ? "Copy stopped" : "Copy failed";
+    const parts = [`${plural(r.copied || 0, "file")} copied`, `${count(r.replaced || 0)} replaced`,
+                   `${plural(r.folders_created || 0, "folder")} created`];
+    if (r.failed_count) parts.push(`${count(r.failed_count)} failed`);
+    if (r.skipped_count) parts.push(`${count(r.skipped_count)} skipped`);
+    const list = (rows, title) => rows && rows.length ? `<details class="cmp-details"><summary class="small">${esc(title)} (${count(rows.length)})</summary>
+      <ul class="small mono">${rows.map(x => `<li>${esc(x.path)} — ${esc(x.reason)}</li>`).join("")}</ul></details>` : "";
+    return `<div class="banner ${kind}" id="cmp-sync-banner">${icon(kind === "success" ? "check_circle" : kind)}<div class="grow stack-sm" style="gap:4px">
+      <div><strong>${head} (${esc(dir)}).</strong> ${esc(parts.join(", "))}.${r.message ? " " + esc(r.message) : ""}</div>
+      ${r.safety_folder ? `<div class="small">Replaced files and a log of this copy are kept in <span class="mono">${esc(r.safety_folder)}</span></div>` : ""}
+      ${list(r.failed, "Files that could not be copied")}${list(r.skipped, "Skipped")}
+      <div class="small">The comparison below was made after this copy.</div></div>
+      <button class="btn ghost small" id="cmp-sync-dismiss" aria-label="Dismiss">${icon("close", "sm")}</button></div>`;
+  }
+
+  function openSyncDialog(s) {
+    const c = s.counts, fc = s.folder_counts;
+    const st = { direction: "to_destination", scope: "all" };
+    const n = (dir) => dir === "to_destination"
+      ? { missing: c.missing, folders: fc.missing, incomplete: c.different }
+      : { missing: c.extra, folders: fc.extra, incomplete: c.different };
+    const m = modal({
+      title: "Copy / Merge", wide: true,
+      subtitle: "Copy what one folder is missing from the other. Files that exist only in the folder you copy into are never deleted.",
+      body: `<fieldset class="stack-sm cmp-fieldset"><legend class="label">Direction</legend>
+          <label class="radio-card"><input type="radio" name="sy-dir" value="to_destination" checked>
+            <div class="stack-sm" style="gap:2px"><strong>Source → Destination: fix the copy</strong>
+            <span class="small muted">Copies into <span class="mono">${esc(s.destination)}</span>. The master (source) is not changed.</span></div></label>
+          <label class="radio-card"><input type="radio" name="sy-dir" value="to_source">
+            <div class="stack-sm" style="gap:2px"><strong>Destination → Source: update the master</strong>
+            <span class="small muted">Copies into <span class="mono">${esc(s.source)}</span>, your master copy.</span></div></label></fieldset>
+        <fieldset class="stack-sm cmp-fieldset"><legend class="label">What to copy</legend><div class="stack-sm" id="sy-scopes"></div></fieldset>
+        <div id="sy-preview"></div>`,
+      buttons: [{ label: "Cancel", close: true },
+                { label: "Copy", kind: "primary", icon: "restore", id: "sy-go", onClick: (close) => runSync(close) }],
+    });
+    const goBtn = m.el.querySelector("#sy-go");
+
+    const renderScopes = () => {
+      const k = n(st.direction);
+      const missingText = `${plural(k.missing, "file")}${k.folders ? ` and ${plural(k.folders, "folder")}` : ""}`;
+      const opts = [
+        ["missing", "Copy only missing files", `Files and folders that are not in the ${st.direction === "to_destination" ? "destination" : "source"} at all: ${missingText}.`, k.missing + k.folders],
+        ["incomplete", "Copy only incomplete files", `Files on both sides that differ: newer, a different size, or damaged contents (${plural(k.incomplete, "file")}). The version being replaced is kept in a safety folder.`, k.incomplete],
+        ["all", "Merge all", "Both of the above: missing and incomplete files. Nothing is deleted.", k.missing + k.folders + k.incomplete],
+      ];
+      if (!opts.find(o => o[0] === st.scope)[3]) st.scope = (opts.find(o => o[3]) || opts[2])[0];
+      m.body.querySelector("#sy-scopes").innerHTML = opts.map(([v, t, d, num]) => `<label class="radio-card">
+          <input type="radio" name="sy-scope" value="${v}" ${st.scope === v ? "checked" : ""} ${num ? "" : "disabled"}>
+          <div class="stack-sm" style="gap:2px"><strong>${esc(t)} <span class="mono muted">${count(num)}</span></strong><span class="small muted">${esc(d)}</span></div></label>`).join("");
+      m.body.querySelectorAll("input[name=sy-scope]").forEach(r => (r.onchange = () => { st.scope = r.value; preview(); }));
+    };
+
+    let seq = 0;
+    const preview = async () => {
+      const mine = ++seq;
+      const el = m.body.querySelector("#sy-preview");
+      el.innerHTML = `<div class="progress indeterminate"><div></div></div>`;
+      goBtn.disabled = true;
+      let p;
+      try { p = await post("/api/compare/sync/preview", st); }
+      catch (e) { if (mine === seq) el.innerHTML = `<div class="banner error">${icon("error")}<div class="grow">${esc(e.message)}</div></div>`; return; }
+      if (mine !== seq) return;
+      const total = p.copy_count + p.replace_count;
+      const toMaster = p.direction === "to_source";
+      const items = (rows, title) => rows.length ? `<details class="cmp-details"><summary class="small">${esc(title)}</summary>
+        <ul class="small mono">${rows.map(x => `<li>${esc(x.path)} — ${esc(x.warning || x.reason)}</li>`).join("")}</ul></details>` : "";
+      el.innerHTML = `<div class="well stack-sm">
+          <div><strong>This will:</strong> copy ${plural(p.copy_count, "new file")}, replace ${plural(p.replace_count, "file")}${p.folder_count ? `, create ${plural(p.folder_count, "folder")}` : ""} · ${bytes(p.bytes)} into <span class="mono">${esc(p.to)}</span>.</div>
+          ${p.replace_count ? `<div class="small muted">Each replaced file is first moved to <span class="mono">${esc(p.to)}/.compare-replaced/&lt;date time&gt;/</span>, so it can be put back.</div>` : ""}
+          <div class="small muted">Free space there: ${p.free_bytes == null ? "unknown" : bytes(p.free_bytes)}. After copying, the folders are compared again automatically.</div></div>
+        ${!p.enough_space ? `<div class="banner error">${icon("error")}<div class="grow"><strong>Not enough free space.</strong> ${bytes(p.bytes)} needed, ${bytes(p.free_bytes)} free.</div></div>` : ""}
+        ${toMaster && total ? `<div class="banner warning">${icon("warning")}<div class="grow"><strong>This changes your master copy (the source).</strong> Check the direction is right.</div></div>` : ""}
+        ${p.warning_count ? `<div class="banner warning">${icon("warning")}<div class="grow"><strong>${plural(p.warning_count, "file")} may be replaced by an older or smaller version.</strong>
+            If the ${esc(p.to_side)} has the better copy of these, choose the other direction or "Copy only missing files".
+            ${items(p.warnings, "Show these files")}</div></div>` : ""}
+        ${p.skipped_count ? `<div class="banner info">${icon("info")}<div class="grow">${plural(p.skipped_count, "item")} cannot be copied (file/folder clash, unreadable or cloud-only) and will be skipped.
+            ${items(p.skipped, "Show skipped items")}</div></div>` : ""}`;
+      goBtn.innerHTML = `${icon("restore", "sm")}${esc(toMaster ? `Update master (${count(total || p.folder_count)})` : `Copy ${plural(total, "file")}`)}`;
+      goBtn.className = `btn ${toMaster ? "danger" : "primary"}`;
+      goBtn.disabled = !(total || p.folder_count) || !p.enough_space;
+    };
+
+    async function runSync(close) {
+      if (ui.running) return toast("Wait for the current task to finish.", "warning");
+      goBtn.disabled = true;
+      ui.task = "sync"; ui.running = true; ui.progress = {}; ui.startedAt = Date.now();
+      ui.syncFor = s;
+      try {
+        await post("/api/compare/sync", st);
+        close();
+        renderControls(); renderProgress();
+        $("#cmp-progress").scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (e) {
+        ui.running = false; renderControls(); renderProgress();
+        goBtn.disabled = false;
+        toast(e.message, "error");
+      }
+    }
+
+    m.body.querySelectorAll("input[name=sy-dir]").forEach(r => (r.onchange = () => { st.direction = r.value; renderScopes(); preview(); }));
+    renderScopes();
+    preview();
+  }
+
+  async function finishSync(st) {
+    const r = st.sync;
+    ui.lastSync = r;
+    if (r) toast(r.status === "completed"
+      ? `Copy finished: ${count(r.copied || 0)} copied, ${count(r.replaced || 0)} replaced${r.failed_count ? `, ${count(r.failed_count)} failed` : ""}. Comparing again…`
+      : r.status === "cancelled" ? "Copy stopped. Comparing again…" : `Copy failed: ${r.message || ""}`,
+      r.status === "completed" && !r.failed_count ? "success" : "warning");
+    // Check the result: compare the same two folders again, the same way.
+    const s = ui.syncFor || st.summary;
+    if (s && s.source && s.destination && (!r || r.status !== "failed" || r.copied || r.replaced)) {
+      srcIn.value = s.source; dstIn.value = s.destination;
+      ui.mode = s.mode || ui.mode; ui.ignore_system = s.ignore_system !== false;
+      root.querySelectorAll("input[name=cmp-mode]").forEach(x => (x.checked = x.value === ui.mode));
+      $("#cmp-ignore").checked = ui.ignore_system;
+      await start();
+    } else {
+      await showResults(st.summary);
+    }
+  }
+
   // ------------------------------------------------------------ live updates
   const finish = async () => {
     if (!ui.running) return;
@@ -365,6 +504,7 @@ export function mount(root) {
     let st;
     try { st = await get("/api/compare"); } catch (e) { return toast(e.message, "error"); }
     if (st.running) { ui.running = true; renderControls(); renderProgress(); return; }
+    if (ui.task === "sync") return finishSync(st);
     const s = st.summary;
     if (s) toast(s.status !== "completed" ? (s.status === "cancelled" ? "Comparison stopped." : `Comparison failed: ${s.message || ""}`)
       : s.verdict === "identical" ? "The folders are identical." : s.verdict === "complete_with_extras" ? "Everything in the source is in the destination."
@@ -374,11 +514,11 @@ export function mount(root) {
 
   const stopListening = listen((ev) => {
     if (ev.job !== "compare") return;
-    if (ev.type === "compare") {
-      if (!ui.running) { ui.running = true; ui.startedAt = ui.startedAt || Date.now(); renderControls(); }
+    if (ev.type === "compare" || ev.type === "sync") {
+      if (!ui.running) { ui.running = true; ui.task = ev.type; ui.startedAt = ui.startedAt || Date.now(); renderControls(); }
       ui.progress = { ...(ui.progress && ui.progress.phase === ev.phase ? ui.progress : {}), ...ev };
       renderProgress();
-    } else if (ev.type === "compare_done") {
+    } else if (ev.type === "compare_done" || ev.type === "sync_done") {
       finish();
     }
   });
@@ -393,9 +533,11 @@ export function mount(root) {
     renderControls();
     try {
       const st = await get("/api/compare");
+      ui.lastSync = st.sync;
       if (st.running) {
+        ui.task = st.job && st.job.kind === "sync" ? "sync" : "compare";
         ui.running = true; ui.startedAt = st.job && st.job.started_at ? new Date(st.job.started_at).getTime() : Date.now();
-        ui.progress = ui.progress || { phase: "scan_source", scanned: 0 };
+        ui.progress = ui.progress || (ui.task === "sync" ? {} : { phase: "scan_source", scanned: 0 });
         renderControls(); renderProgress();
       } else if (st.summary) {
         if (!ui.source && !ui.destination && st.summary.source) {  // show which folders the result is for

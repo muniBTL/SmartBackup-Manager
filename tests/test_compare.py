@@ -211,7 +211,7 @@ def wait_compare(app, timeout=30):
 
 def test_api_flow(client, app, pair, tmp_path):
     src, dst = pair
-    assert client.get("/api/compare").json() == {"running": False, "job": None, "summary": None}
+    assert client.get("/api/compare").json() == {"running": False, "job": None, "summary": None, "sync": None}
     assert client.get("/api/compare/files").status_code == 404           # nothing compared yet
     assert client.post("/api/compare", json={"source": str(src), "destination": str(src)}).status_code == 400
     assert client.post("/api/compare", json={"source": str(src), "destination": str(dst),

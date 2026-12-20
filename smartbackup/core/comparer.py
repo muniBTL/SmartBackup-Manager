@@ -45,6 +45,9 @@ SYSTEM_PATTERNS: List[str] = [
     "Thumbs.db", "ehthumbs.db", "desktop.ini", "$RECYCLE.BIN", "System Volume Information",
 ]
 
+# Where Copy / Merge keeps the files it replaced (see syncer.py): never part of a comparison.
+SAFETY_DIR = ".compare-replaced"
+
 FILE, DIR, LINK, CLOUD, OTHER = "file", "folder", "link", "cloud", "other"
 
 
@@ -204,7 +207,7 @@ class Comparison:
         status, message = "completed", None
         src_tree = dst_tree = None
         try:
-            matcher = ExclusionMatcher(SYSTEM_PATTERNS if self.ignore_system else [])
+            matcher = ExclusionMatcher((SYSTEM_PATTERNS if self.ignore_system else []) + [SAFETY_DIR])
             self._emit({"type": "compare", "phase": "scan_source", "scanned": 0}, force=True)
             src_tree = walk(self.source, matcher, self.cancel,
                             lambda n: self._emit({"type": "compare", "phase": "scan_source", "scanned": n}))

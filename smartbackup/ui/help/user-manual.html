@@ -297,6 +297,28 @@ with its result, sizes and dates on both sides. Use the tabs and the filter box 
 <span class="btn">Save full report</span> saves a readable summary (.txt) and a spreadsheet of every file (.csv) in your
 Downloads folder.</p>
 
+<h3 id="copy-merge">Copy / Merge: fixing the differences</h3>
+<p>After a comparison, <span class="btn">Copy / Merge…</span> copies what one folder is missing from the other.
+Choose:</p>
+<ul>
+  <li><strong>Direction.</strong> <em>Source → Destination</em> fixes the copy and leaves the master unchanged.
+    <em>Destination → Source</em> brings files back into the master. The app warns you that this changes your master copy.</li>
+  <li><strong>What to copy.</strong>
+    <ul>
+      <li><em>Copy only missing files</em>: files and folders the other side does not have at all.</li>
+      <li><em>Copy only incomplete files</em>: files on both sides that differ. They may be newer, a different size, or
+        damaged. The version in the folder you copy into is replaced.</li>
+      <li><em>Merge all</em>: both of the above.</li>
+    </ul></li>
+</ul>
+<p>Before copying, the dialog shows what will happen: how many files will be copied and replaced, how much space it
+needs, and a warning for any file that would be replaced by an <strong>older or smaller</strong> version.
+Then press the copy button.</p>
+<p class="note"><strong>Nothing is ever lost.</strong> Files that exist only in the folder you copy into are never
+deleted. Each replaced file is first moved to a hidden folder <span class="path">.compare-replaced/&lt;date time&gt;</span>
+in that folder, together with a log of the copy. To undo a replacement, copy the file back from there. Comparisons
+ignore this folder. When the copy finishes, the two folders are compared again automatically, so you can see the result.</p>
+
 <!-- ===================================================================== -->
 <h2 id="computers">12. Several computers, one drive</h2>
 <p>Several Macs and Windows PCs can back up to the same drive (exFAT format). Each computer's files go into their own

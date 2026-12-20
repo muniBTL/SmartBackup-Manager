@@ -326,3 +326,6 @@ a.btn { text-decoration: none; }
 .cmp-path .truncate { display: block; }
 .cmp-files td { vertical-align: top; }
 @media (max-width: 900px) { .cmp-flow { grid-template-columns: 1fr; } .cmp-search { width: 100%; } }
+.cmp-details summary { cursor: pointer; margin-top: 4px; }
+.cmp-details ul { margin: 6px 0 0; padding-left: 18px; max-height: 200px; overflow: auto; -webkit-user-select: text; user-select: text; }
+.banner.success { background: var(--success-c); color: var(--on-success-c); }
