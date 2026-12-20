@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "smartbackup"
-version = "1.0"
+version = "1.1"
 description = "Smart Backup Manager: incremental backups from Mac and Windows to an external drive"
 requires-python = ">=3.9"
 dependencies = [

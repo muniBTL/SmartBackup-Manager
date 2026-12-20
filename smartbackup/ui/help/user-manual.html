@@ -48,7 +48,7 @@
 <body>
 <main>
 <h1>Smart Backup Manager — User manual</h1>
-<p class="lead">Version 1.0 · Developed and owned by Claudification by Muni</p>
+<p class="lead">Version 1.1 · Developed and owned by Claudification by Muni</p>
 <p>Smart Backup Manager copies the folders you choose from your Mac or Windows PC to an external drive, and on
 every later backup copies only what is new or changed. Nothing is ever deleted from the drive: files you delete
 on the computer and older versions of changed files are kept, so you can always get them back.</p>
@@ -66,6 +66,7 @@ on the computer and older versions of changed files are kept, so you can always 
   <li><a href="#history">History and logs</a></li>
   <li><a href="#app-settings">Settings</a></li>
   <li><a href="#verify">Checking the backup (Verify)</a></li>
+  <li><a href="#compare">Comparing two folders</a></li>
   <li><a href="#computers">Several computers, one drive</a></li>
   <li><a href="#drive">What is on the drive</a></li>
   <li><a href="#eject">Ejecting the drive and exiting</a></li>
@@ -134,6 +135,7 @@ and <strong>Settings</strong>; under it you see whether the drive is connected a
 <table>
   <tr><th>Button</th><th>What it does</th></tr>
   <tr><td><span class="btn">Help</span></td><td>Opens this manual. <span class="btn">Open in browser</span> shows it in your web browser, for example to print it.</td></tr>
+  <tr><td><span class="btn">Compare TWO Folders</span></td><td>Checks that one folder is an exact copy of another (see <a href="#compare">Comparing two folders</a>).</td></tr>
   <tr><td><span class="btn">Verify</span></td><td>Checks the backup on the drive (see <a href="#verify">Verify</a>).</td></tr>
   <tr><td><span class="btn">Back up now</span></td><td>Shows a preview of what has changed, then starts the backup. Needs the drive connected.</td></tr>
   <tr><td><span class="btn">Exit</span></td><td>Closes Smart Backup Manager. If a backup is running, it is stopped safely first (see <a href="#eject">Exiting</a>).</td></tr>
@@ -261,14 +263,49 @@ any problems (file contents are never written to logs).</p>
 to replace damaged copies, and consider replacing a drive that keeps showing damage.</p>
 
 <!-- ===================================================================== -->
-<h2 id="computers">11. Several computers, one drive</h2>
+<h2 id="compare">11. Comparing two folders</h2>
+<p>Use <span class="btn">Compare TWO Folders</span> on the Dashboard (or <strong>Compare folders</strong> in the sidebar) to
+check that a copy matches its original, for example a folder you copied to another drive by hand. It works without a
+backup drive or any setup, and it <strong>never changes either folder</strong>.</p>
+<ol>
+  <li>Choose the <strong>Source</strong>: the master copy (the first folder). Then choose the <strong>Destination</strong>: the copy
+    to check (the second folder). Type a path or press <span class="btn">Browse…</span>. The swap button exchanges them.</li>
+  <li>Choose how to compare files:
+    <ul>
+      <li><strong>Thorough</strong> (recommended) reads every pair of files of the same size and compares their fingerprints
+        (SHA-256). This proves the contents match, but takes as long as reading both folders.</li>
+      <li><strong>Quick</strong> compares only size and modified date (within 2 seconds). It is fast, but cannot see a change
+        that kept the same size and date.</li>
+    </ul></li>
+  <li>Leave <em>Ignore system files</em> ticked to skip files the computer makes by itself (.DS_Store, ._ files,
+    Thumbs.db, desktop.ini).</li>
+  <li>Press <span class="btn">Compare now</span>. Progress shows on the screen; <span class="btn">Stop</span> ends it early.</li>
+</ol>
+<table>
+  <tr><th>Result</th><th>Meaning</th></tr>
+  <tr><td>Identical</td><td>In both folders with the same contents (Thorough) or the same size and date (Quick).</td></tr>
+  <tr><td>Different</td><td>In both folders, but the size or contents differ. The details say which side is newer.</td></tr>
+  <tr><td>Missing in destination</td><td>In the source only. The copy is missing it.</td></tr>
+  <tr><td>Extra in destination</td><td>In the destination only. It is not in the master copy.</td></tr>
+  <tr><td>File / folder clash</td><td>A file on one side and a folder with the same name on the other.</td></tr>
+  <tr><td>Could not read</td><td>A file or folder that could not be opened (for example, no permission).</td></tr>
+  <tr><td>Skipped (cloud-only)</td><td>Stored only in iCloud or OneDrive. It is not downloaded just to compare it.</td></tr>
+</table>
+<p>The result starts with an overall verdict and totals. <strong>Folder by folder</strong> lists every folder, including
+empty ones, with counts of all files below it. Click a folder to see its files. <strong>Files</strong> lists every file
+with its result, sizes and dates on both sides. Use the tabs and the filter box to narrow the list.
+<span class="btn">Save full report</span> saves a readable summary (.txt) and a spreadsheet of every file (.csv) in your
+Downloads folder.</p>
+
+<!-- ===================================================================== -->
+<h2 id="computers">12. Several computers, one drive</h2>
 <p>Several Macs and Windows PCs can back up to the same drive (exFAT format). Each computer's files go into their own
 folder, <span class="path">SmartBackup/data/&lt;computer name&gt;/</span>, so they never mix. The Dashboard shows the space
 each computer uses, and Contents lets you browse and restore any computer's files — for example restore a Mac's
 files onto a Windows PC.</p>
 
 <!-- ===================================================================== -->
-<h2 id="drive">12. What is on the drive</h2>
+<h2 id="drive">13. What is on the drive</h2>
 <pre><code>SmartBackup/
   backup-status.json        where the latest backup of each computer stands (readable text)
   data/&lt;Computer&gt;/&lt;Folder&gt;/  your files, in the same folder structure as on the computer
@@ -282,7 +319,7 @@ Finder or Explorer even without the app. <strong>Do not rename, move or delete a
 <span class="path">SmartBackup</span></strong> — the app relies on it to know what is backed up.</p>
 
 <!-- ===================================================================== -->
-<h2 id="eject">13. Ejecting the drive and exiting</h2>
+<h2 id="eject">14. Ejecting the drive and exiting</h2>
 <h3>Safely eject</h3>
 <p>On the Dashboard, under <em>Destination drive</em>, press <span class="btn">Safely eject</span> (available when no
 task is running). When the message <em>"Drive ejected. You can unplug it now."</em> appears, unplug the drive.</p>
@@ -293,7 +330,7 @@ stopped, and then the app closes. Closing the window also closes the app, but <s
 safest way while a backup runs.</p>
 
 <!-- ===================================================================== -->
-<h2 id="troubleshooting">14. Troubleshooting</h2>
+<h2 id="troubleshooting">15. Troubleshooting</h2>
 <table>
   <tr><th>You see</th><th>What to do</th></tr>
   <tr><td>Backup drive not connected</td><td>Plug in the drive and wait a few seconds; the app checks every 5 seconds. If it still does not appear, check that the drive shows in Finder / Explorer.</td></tr>
@@ -310,7 +347,7 @@ safest way while a backup runs.</p>
 </table>
 
 <!-- ===================================================================== -->
-<h2 id="faq">15. Questions and answers</h2>
+<h2 id="faq">16. Questions and answers</h2>
 <h3>Does it delete anything from the drive?</h3>
 <p>No. Files deleted on the computer and old versions of changed files are all kept. To free space, delete old
 material yourself only with care — never inside <span class="path">SmartBackup/.sbm</span>.</p>
@@ -328,7 +365,7 @@ moved, it reads the file and compares fingerprints, so it copies only real chang
 just open the files under <span class="path">SmartBackup/data</span> without the app.</p>
 
 <!-- ===================================================================== -->
-<h2 id="cli">16. Command line (advanced)</h2>
+<h2 id="cli">17. Command line (advanced)</h2>
 <p>Everything can also be done from Terminal / PowerShell with the <code>smartbackup</code> command:</p>
 <pre><code>smartbackup drives                                        # list external drives
 smartbackup preview --dest /Volumes/MyDrive ~/Documents   # what would be copied
@@ -340,7 +377,7 @@ smartbackup browse  --dest /Volumes/MyDrive               # list what is backed 
 smartbackup restore --dest /Volumes/MyDrive --source-id 1 --path sub/file.txt --to ~/Restored</code></pre>
 
 <!-- ===================================================================== -->
-<h2 id="about">17. About</h2>
+<h2 id="about">18. About</h2>
 <table>
   <tr><td>Software</td><td><strong>Smart Backup Manager</strong></td></tr>
   <tr><td>Version</td><td>1.0</td></tr>

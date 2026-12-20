@@ -312,3 +312,17 @@ a.btn { text-decoration: none; }
 .about-mark { width: 56px; height: 56px; }
 .about-name { font-size: 20px; margin: 4px 0 0; }
 .about-kv { width: min(420px, 100%); margin: var(--g-sm) 0; text-align: left; }
+
+/* Compare two folders */
+.cmp-flow { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.cmp-end { align-items: flex-start; }
+.cmp-options { display: flex; flex-direction: column; gap: var(--g-md); }
+.cmp-fieldset { border: 0; padding: 0; margin: 0; }
+.cmp-fieldset legend { margin-bottom: var(--g-sm); }
+.cmp-search { width: 240px; padding: 6px 10px; }
+.cmp-kv dd { text-align: left; }
+.cmp-big { font-size: 22px; line-height: 28px; }
+.cmp-path { max-width: 420px; }
+.cmp-path .truncate { display: block; }
+.cmp-files td { vertical-align: top; }
+@media (max-width: 900px) { .cmp-flow { grid-template-columns: 1fr; } .cmp-search { width: 100%; } }

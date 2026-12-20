@@ -46,6 +46,7 @@ function renderHead(root, s) {
     </div>
     <div class="row wrap">
       <button class="btn ghost" id="btn-help" title="How to use Smart Backup Manager">${icon("description", "sm")}Help</button>
+      <button class="btn secondary" id="btn-compare" title="Compare a source folder (master copy) with a destination folder">${icon("search", "sm")}Compare TWO Folders</button>
       <button class="btn secondary" id="btn-verify" ${!s.backup.exists || busy ? "disabled" : ""}>${icon("verified", "sm")}Verify</button>
       <button class="btn primary" id="btn-backup" ${canRun ? "" : "disabled"}>${icon("sync", "sm")}Back up now</button>
       <button class="btn secondary" id="btn-exit" title="Close Smart Backup Manager">${icon("close", "sm")}Exit</button>
@@ -53,6 +54,7 @@ function renderHead(root, s) {
   root.querySelector("#btn-backup").onclick = backupNow;
   root.querySelector("#btn-verify").onclick = () => startVerify();
   root.querySelector("#btn-help").onclick = () => openHelp();
+  root.querySelector("#btn-compare").onclick = () => { location.hash = "#/compare"; };
   root.querySelector("#btn-exit").onclick = exitApp;
 }
 

@@ -6,9 +6,10 @@ import * as contents from "./screens/contents.js";
 import * as historyScreen from "./screens/history.js";
 import * as settings from "./screens/settings.js";
 import * as wizard from "./screens/wizard.js";
+import * as compare from "./screens/compare.js";
 import { openPreview } from "./screens/preview.js";
 
-const ROUTES = { dashboard, contents, history: historyScreen, settings, setup: wizard };
+const ROUTES = { dashboard, contents, history: historyScreen, settings, setup: wizard, compare };
 const content = document.getElementById("content");
 
 // ---------------------------------------------------------------- shared state
@@ -287,7 +288,7 @@ async function route() {
   if (!store.state) await refresh();
   if (isLocked()) return;
   let target = ROUTES[name] ? name : "dashboard";
-  if (needsSetup(store.state) && !["setup", "settings"].includes(target) && !sessionStorage.getItem("sbm-skip-setup")) {
+  if (needsSetup(store.state) && !["setup", "settings", "compare"].includes(target) && !sessionStorage.getItem("sbm-skip-setup")) {
     target = "setup";
     if (name !== "setup") { history.replaceState(null, "", "#/setup"); }
   }

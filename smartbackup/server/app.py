@@ -31,6 +31,7 @@ from ..core.restorer import RestoreItem, browse, clean_rel_path, restore
 from ..core.runner import BackupJob
 from ..core import status as status_file
 from ..core.verifier import verify
+from ..core.comparer import COMPARE_MODES, STATUSES, Comparison, validate_pair
 from .events import EventBus, sse_stream
 from .jobs import Job, JobManager
 
@@ -73,6 +74,17 @@ class RestoreIn(BaseModel):
     items: List[RestoreItemIn]
     target: Optional[str] = None
     overwrite: bool = False
+
+
+class CompareIn(BaseModel):
+    source: str
+    destination: str
+    mode: str = "full"
+    ignore_system: bool = True
+
+
+class CompareExportIn(BaseModel):
+    folder: Optional[str] = None  # default: the Downloads folder
 
 
 def _error(status: int, message: str) -> JSONResponse:
@@ -489,6 +501,109 @@ def create_app(store: Optional[SettingsStore] = None, token: Optional[str] = Non
             except OSError as e:
                 raise BackupError(f"Could not eject: {e}")
         return {"ejected": dest}
+
+    # -- compare two folders ---------------------------------------------------
+    # Its own lane: a comparison only reads, so it never blocks (or is blocked by) a backup,
+    # verify or restore, and it does not appear in the backup job card.
+    compares = JobManager(bus)
+    app.state.compares = compares
+    compare_state: dict = {"last": None}  # the finished Comparison, kept for paging and export
+
+    def compare_result() -> Comparison:
+        c = compare_state["last"]
+        if c is None or not c.summary:
+            raise KeyError("No comparison yet. Choose two folders and press Compare now.")
+        return c
+
+    @app.post("/api/compare", status_code=202)
+    def start_compare(body: CompareIn):
+        if body.mode not in COMPARE_MODES:
+            raise ValueError(f"mode must be one of {COMPARE_MODES}")
+        validate_pair(body.source, body.destination)  # clear errors before anything starts
+
+        def prepare(job: Job) -> None:
+            job.payload = Comparison(body.source, body.destination, body.mode, body.ignore_system,
+                                     cancel=job.cancel, on_event=bus.publish)
+
+        def work(job: Job) -> dict:
+            c = job.payload
+            try:
+                summary = c.run()
+            except Exception as e:  # never leave the page waiting: report it as a failed comparison
+                summary = {"status": "failed", "message": str(e)}
+                bus.publish({"type": "compare_done", "job": "compare", **summary})
+            compare_state["last"] = c
+            return summary
+
+        job = compares.start("compare", work, prepare)
+        return {"job": job.to_dict()}
+
+    @app.get("/api/compare")
+    def compare_status():
+        """The running comparison (if any) and the summary of the last finished one."""
+        cur = compares.current
+        last = compare_state["last"]
+        return {"running": cur is not None,
+                "job": cur.to_dict() if cur else None,
+                "summary": last.summary if last is not None and last.summary else None}
+
+    @app.post("/api/compare/cancel")
+    def cancel_compare():
+        job = compares.cancel_current()
+        if job is None:
+            raise KeyError("No comparison is running")
+        return {"cancelling": "compare"}
+
+    def _filter(rows: list, status: str, q: str, folder: Optional[str], key: str = "path") -> list:
+        wanted = {s for s in (status or "").split(",") if s}
+        bad = wanted - set(STATUSES) - {"problems"}
+        if bad:
+            raise ValueError(f"Unknown status: {', '.join(sorted(bad))}")
+        if "problems" in wanted:
+            wanted |= {"different", "missing", "extra", "type_mismatch", "error"}
+        needle = (q or "").strip().lower()
+        prefix = (folder or "").strip("/")
+        out = []
+        for r in rows:
+            if wanted and r["status"] not in wanted:
+                continue
+            if prefix and not (r[key] == prefix or r[key].startswith(prefix + "/")):
+                continue
+            if needle and needle not in r[key].lower():
+                continue
+            out.append(r)
+        return out
+
+    @app.get("/api/compare/folders")
+    def compare_folders(status: str = "", q: str = "", folder: Optional[str] = None,
+                        offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=5000)):
+        rows = _filter(compare_result().folders, status, q, folder)
+        return {"total": len(rows), "offset": offset, "rows": rows[offset:offset + limit]}
+
+    @app.get("/api/compare/files")
+    def compare_files(status: str = "", q: str = "", folder: Optional[str] = None,
+                      offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=5000)):
+        rows = _filter(compare_result().items, status, q, folder)
+        return {"total": len(rows), "offset": offset, "rows": rows[offset:offset + limit]}
+
+    @app.post("/api/compare/export")
+    def export_compare(body: Optional[CompareExportIn] = None):
+        """Save the full report (CSV of every item + readable summary) and show it in the file manager."""
+        c = compare_result()
+        folder = body.folder if body and body.folder else None
+        if not folder:
+            downloads = Path.home() / "Downloads"
+            folder = str(downloads if downloads.is_dir() else Path.home())
+        folder = os.path.abspath(os.path.expanduser(folder))
+        try:
+            files = c.export(folder)
+        except OSError as e:
+            raise BackupError(f"Could not save the report in {folder}: {e.strerror or e}")
+        try:
+            system.reveal(files["summary"])
+        except Exception:
+            pass  # saving worked; showing it is a convenience
+        return {**files, "folder": folder, "in": system.FILE_MANAGER}
 
     # -- about, help and exit ------------------------------------------------
     @app.get("/api/about")

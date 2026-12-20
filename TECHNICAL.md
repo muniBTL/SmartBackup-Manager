@@ -1,6 +1,6 @@
 # Smart Backup Manager — Technical documentation
 
-Version 1.0 · Developed and owned by Claudification by Muni
+Version 1.1 · Developed and owned by Claudification by Muni
 
 This document explains how Smart Backup Manager is built, so a developer can change, tune or extend it.
 For how to *use* the app, see the user manual: [smartbackup/ui/help/user-manual.html](smartbackup/ui/help/user-manual.html)
@@ -50,7 +50,7 @@ Backup Manager/
     macos/build_macos.sh         builds dist/Smart Backup Manager.app and dist/SmartBackupManager-mac.dmg
     windows/build_windows.ps1    builds dist\SmartBackupManager\SmartBackupManager.exe
   smartbackup/
-    __init__.py                  APP_NAME, __version__ ("1.0"), DEVELOPER
+    __init__.py                  APP_NAME, __version__ ("1.1"), DEVELOPER
     main.py                      starts uvicorn + pywebview window; Exit hook; folder-picker bridge
     cli.py                       `smartbackup` command line
     core/
@@ -280,6 +280,7 @@ from events), routing (`#/dashboard`, `#/contents`, `#/history`, `#/settings`, `
 | Preview | `screens/preview.js` | dry run before each backup |
 | Contents | `screens/contents.js` | browse, preview, versions, restore |
 | History | `screens/history.js` | runs and logs |
+| Compare folders | `screens/compare.js` | compare a source (master) folder with a destination; read-only (`core/comparer.py`, `/api/compare*`, its own job lane) |
 | Settings | `screens/settings.js` | folders, drive, computer name, exclusions, verification, **About** |
 
 Icons: the font `vendor/fonts/material-symbols-subset.woff2` contains **only the icons already used**. Reuse an
@@ -307,7 +308,7 @@ Help: `help/user-manual.html` is a self-contained page (own CSS, light/dark, pri
 | `STALE_SECONDS` | 60 s | core/status.py | no heartbeat for this long = interrupted |
 | `QUIT_JOB_WAIT_SECONDS` | 30 s | server/app.py | Exit waits this long for a stopped job |
 | poll interval | 5 s idle, 15 s busy | ui/app.js | how fast a plugged-in drive is noticed |
-| `version` / `__version__` | 1.0 | pyproject.toml, smartbackup/__init__.py | keep both in step |
+| `version` / `__version__` | 1.1 | pyproject.toml, smartbackup/__init__.py | keep both in step |
 | `DEVELOPER` | Claudification by Muni | smartbackup/__init__.py | shown in About |
 
 Per-computer settings live in `~/Library/Application Support/SmartBackup/settings.json` (Mac) or
