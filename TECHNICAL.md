@@ -1,6 +1,6 @@
 # Smart Backup Manager — Technical documentation
 
-Version 1.1 · Developed and owned by Claudification by Muni
+Version 1.2 · Developed and owned by Claudification by Muni
 
 This document explains how Smart Backup Manager is built, so a developer can change, tune or extend it.
 For how to *use* the app, see the user manual: [smartbackup/ui/help/user-manual.html](smartbackup/ui/help/user-manual.html)
@@ -50,7 +50,7 @@ Backup Manager/
     macos/build_macos.sh         builds dist/Smart Backup Manager.app and dist/SmartBackupManager-mac.dmg
     windows/build_windows.ps1    builds dist\SmartBackupManager\SmartBackupManager.exe
   smartbackup/
-    __init__.py                  APP_NAME, __version__ ("1.1"), DEVELOPER
+    __init__.py                  APP_NAME, __version__ ("1.2"), DEVELOPER
     main.py                      starts uvicorn + pywebview window; Exit hook; folder-picker bridge
     cli.py                       `smartbackup` command line
     core/
@@ -62,6 +62,8 @@ Backup Manager/
       runner.py                  BackupJob: one backup run end to end
       status.py                  backup-status.json (per-computer live status on the drive)
       verifier.py                quick / full verification
+      comparer.py                Compare two folders: walk both, classify every file, per-folder rollup, report
+      syncer.py                  Copy / Merge after a comparison: plan + safe copy, old versions to .compare-replaced
       restorer.py                browse and restore
       drive.py                   free space, availability, case sensitivity, find drive by backup id
       names.py                   file-name encoding for exFAT/Windows, computer-name sanitising
@@ -76,7 +78,7 @@ Backup Manager/
       app.js                     router, shared state, live progress, modals, toasts, Help/About/Exit
       api.js                     fetch wrapper with token, SSE listener
       util.js                    formatting helpers, badges, icons
-      screens/                   dashboard, contents, history, settings, wizard (setup), preview, pickers
+      screens/                   dashboard, contents, history, settings, wizard (setup), preview, pickers, compare
       help/user-manual.html      the user manual (self-contained page)
       vendor/                    fonts (incl. a Material Symbols *subset*: only icons the app uses)
   tests/                         conftest.py + test_*.py
@@ -230,6 +232,30 @@ Settings keep `destination` (a path) and `backup_id`. On every state request and
   and update `destination`.
 Choosing a drive in Settings (`PUT /api/settings`) resets `backup_id` to that drive's id (or none, for a new backup).
 
+### 4.6 Compare two folders and Copy / Merge (core/comparer.py, core/syncer.py)
+Independent of the backup: two arbitrary folders, no drive or manifest involved.
+
+- **`Comparison(source, destination, mode, ignore_system).run()`**. `validate_pair` refuses the same folder or nested
+  folders. `walk()` lists both trees with `os.scandir`: symlinks are recorded, never followed, and cloud
+  placeholders are marked. Every path in the union is then classified as `identical`, `different`, `missing`
+  (source only), `extra` (destination only), `type_mismatch`, `error` or `skipped` (cloud-only).
+  - *full*: same-size pairs are hashed with `sha256_file`, both sides in parallel (2 threads).
+  - *quick*: size + mtime (±2 s).
+  - Results: `items` (one per file or link), `folders` (each folder's presence plus recursive counts),
+    `summary` (counts, bytes, verdict `identical` / `complete_with_extras` / `differences` / `incomplete`).
+  - `export()` writes the CSV and TXT. `SYSTEM_PATTERNS` are skipped when `ignore_system` is on; `SAFETY_DIR` is
+    always skipped.
+- **`plan(comparison, direction, scope)`** turns a *completed* comparison into actions and writes nothing.
+  - Actions: `mkdir` (missing folders), `copy` (only on the from-side) and `replace` (`different`).
+  - Each `replace` gets a `warning` when the target's version is newer or the incoming one is smaller.
+  - `type_mismatch`, `error` and `skipped` items are listed as skipped.
+- **`Sync(...).run()`** checks free space, creates folders, then copies each file with the unchanged `safe_copy`.
+  - A replaced file goes to `version_path=<to>/.compare-replaced/<stamp>/<rel>`, so the old version is kept.
+  - A target that appeared since the comparison is skipped, never overwritten. Links are recreated with `os.symlink`.
+  - Nothing is deleted. A `copy-log.txt` is written next to the replaced files.
+- Events (`job: "compare"`): `compare` (phases `scan_source`, `scan_destination`, `contents`), `compare_done`,
+  `sync` (phase `copy`) and `sync_done`. The app shell's `track()` ignores them; the Compare screen listens itself.
+
 ---
 
 ## 5. Server and API (smartbackup/server)
@@ -254,6 +280,17 @@ failures, events, verify, browse, restore, file (streamed with Range), reveal, e
 | GET | `/api/about` | name, version, developer/owner, OS, Python |
 | POST | `/api/help/open` | open the user manual in the default browser |
 | POST | `/api/app/quit` | body `{"stop_job": bool}`; 409 if a job runs and `stop_job` is false; otherwise cancels the job, waits up to `QUIT_JOB_WAIT_SECONDS` for it to record where it stopped, then calls `on_quit` |
+
+Compare and Copy / Merge use a **second** `JobManager` (`app.state.compares`, kinds `compare` and `sync`), so they
+never block or appear in the backup job; the last `Comparison` (`compare_state["last"]`) and copy result are kept
+in memory for paging, export and copying (lost when the app closes). Endpoints: `POST /api/compare`,
+`GET /api/compare`, `GET /api/compare/folders|files` (filters `status`, `q`, `folder`, paging),
+`POST /api/compare/export`, `POST /api/compare/sync/preview`, `POST /api/compare/sync`, `POST /api/compare/cancel`.
+
+`POST /api/pick-folder` opens the window's native folder dialog. pywebview's JavaScript API cannot be used, because
+it builds its functions with `new Function()`, which the page's CSP (`script-src 'self'`, no `'unsafe-eval'`) blocks.
+`main.py` sets `app.state.pick_folder = bridge.pick_folder` once the window exists. Without a window it returns
+`available: false`, and `pickers.js` falls back to its path box.
 
 `GET /api/state` is the UI's main poll (every 5 s when idle): drive (`connected`, `problem`, space, format),
 backup totals, last run, `status_file` section, `unfinished` (resume banner), sources with per-folder stats, current job.
@@ -308,7 +345,7 @@ Help: `help/user-manual.html` is a self-contained page (own CSS, light/dark, pri
 | `STALE_SECONDS` | 60 s | core/status.py | no heartbeat for this long = interrupted |
 | `QUIT_JOB_WAIT_SECONDS` | 30 s | server/app.py | Exit waits this long for a stopped job |
 | poll interval | 5 s idle, 15 s busy | ui/app.js | how fast a plugged-in drive is noticed |
-| `version` / `__version__` | 1.1 | pyproject.toml, smartbackup/__init__.py | keep both in step |
+| `version` / `__version__` | 1.2 | pyproject.toml, smartbackup/__init__.py | keep both in step |
 | `DEVELOPER` | Claudification by Muni | smartbackup/__init__.py | shown in About |
 
 Per-computer settings live in `~/Library/Application Support/SmartBackup/settings.json` (Mac) or
@@ -358,7 +395,9 @@ The UI folder (including `help/`) is bundled with `--add-data`, so new UI files 
 Test files: `test_units.py` (scanner, differ, copier, manifest), `test_scenarios.py` (full runs with fault injection:
 cancel, unplug, disk full, crash, changing files), `test_api.py` (HTTP flow), `test_cross_platform.py` (names,
 two computers, migration, Windows helpers), `test_resume.py` (part-way resume, lost records, ctime checks,
-drive identity), `test_status_file.py` (status file and plug-in check), `test_app_meta.py` (About, Exit).
+drive identity), `test_status_file.py` (status file and plug-in check), `test_app_meta.py` (About, Exit),
+`test_compare.py` (comparison engine, folder rollup, API, folder picker), `test_sync.py` (Copy / Merge plans,
+both directions, safety folder, API).
 Fixtures in `conftest.py` give a `src` folder, a `dest` "drive" and a fixed computer name `TestMac`.
 
 ---
@@ -388,5 +427,8 @@ Fixtures in `conftest.py` give a `src` folder, a `dest` "drive" and a fixed comp
 - Old versions are kept forever (`version_retention = "all"`); there is no pruning yet.
 - The backup is not encrypted.
 - Re-hashing a resumed partial reads its prefix back from the drive once (hash state cannot be saved).
+- Compare folders keeps its results in memory (one entry per file); very large trees (millions of files) use a
+  lot of memory. Results are lost when the app closes; save the report to keep them.
+- Copy / Merge never deletes, so it cannot make an exact mirror (files only in the target stay).
 - Only one app instance should use a drive at a time; the status heartbeat (60 s) prevents the UI from calling a
   backup run by the command line "interrupted" while it is active.

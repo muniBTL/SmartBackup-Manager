@@ -1,6 +1,6 @@
 # Smart Backup Manager
 
-Version 1.0 · Developed and owned by Claudification by Muni
+Version 1.2 · Developed and owned by Claudification by Muni
 
 - **User manual:** [smartbackup/ui/help/user-manual.html](smartbackup/ui/help/user-manual.html) (also the **Help** button on the Dashboard)
 - **Technical documentation for developers:** [TECHNICAL.md](TECHNICAL.md)
@@ -22,8 +22,21 @@ The screens are plain HTML, CSS and JavaScript modules in `smartbackup/ui/`, wit
 - **Contents**: browse every computer's backup; view images, video, audio, PDF and text; choose an older version; restore or save a copy.
 - **History**: every run, with its log (errors-only filter).
 - **Settings**: folders, drive, computer name, exclusions, verification.
+- **Compare folders** (Dashboard > *Compare TWO Folders*): compare a source folder (master copy) with a destination,
+  file by file and folder by folder (SHA-256 or size and date), with a summary, filters and a CSV/TXT report.
+  **Copy / Merge** then copies missing and/or incomplete files either way. Nothing is ever deleted, and replaced
+  files are kept in `.compare-replaced/<date time>/`.
 
 `python -m smartbackup.main --no-window` serves the same UI in a browser at the printed URL (which carries the access token).
+
+## What's new
+
+- **1.2**: Copy / Merge after a comparison. Choose the direction (Source → Destination or Destination → Source)
+  and what to copy (only missing files, only incomplete files, or merge all). A preview warns about files that
+  would be replaced by an older or smaller version. The folders are compared again automatically afterwards.
+- **1.1**: Compare two folders. Browse… buttons (and Add folder) now open the native Finder / File Explorer
+  dialog.
+- **1.0**: first release.
 
 ## Setup
 
@@ -100,8 +113,18 @@ Every `/api/` request needs the token, sent as the `X-SBM-Token` header or as a 
 | POST | /api/app/quit | Exit the app; `{"stop_job": true}` stops a running job safely first |
 | GET | /api/jobs/current | Current and last job |
 | POST | /api/jobs/current/cancel | Cancel whatever job is running |
+| POST | /api/pick-folder | Open the app window's native folder dialog `{"start"}`; `available: false` in a browser |
+| POST | /api/compare | Compare two folders `{"source", "destination", "mode": "full" or "quick", "ignore_system"}` (202) |
+| GET | /api/compare | Running comparison or copy, last summary, last copy result |
+| GET | /api/compare/folders | Per-folder results `?status=&q=&folder=&offset=&limit=` |
+| GET | /api/compare/files | Per-file results, same filters (`status=problems` for everything that differs) |
+| POST | /api/compare/export | Save the report (.csv + .txt) to Downloads and show it |
+| POST | /api/compare/sync/preview | What Copy / Merge would do `{"direction": "to_destination" or "to_source", "scope": "missing", "incomplete" or "all"}` |
+| POST | /api/compare/sync | Start Copy / Merge (202), same body |
+| POST | /api/compare/cancel | Stop the running comparison or copy |
 
-Only one job (backup, verify, restore, or preview) runs at a time; others get 409.
+Only one job (backup, verify, restore, or preview) runs at a time; others get 409. Comparisons and copies run in
+a separate lane (one at a time there too), so they never block a backup.
 
 ## Layout on the drive
 

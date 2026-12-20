@@ -1,4 +1,4 @@
-Smart Backup Manager 1.0 - building the Windows program
+Smart Backup Manager 1.2 - building the Windows program
 Developed and owned by Claudification by Muni
 =======================================================
 
