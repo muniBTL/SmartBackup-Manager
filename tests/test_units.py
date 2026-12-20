@@ -47,6 +47,7 @@ def test_exclusion_path_pattern_matches_tail():
     assert m.excluded("x.log", "a/x.log")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="iCloud .icloud placeholders exist only on macOS")
 def test_scan_skips_symlinks_and_icloud_placeholders(tmp_path):
     s = tmp_path / "s"
     write(s / "real.txt", "x")
@@ -69,6 +70,7 @@ def test_scan_skip_paths_and_missing_source(tmp_path):
         scan(str(tmp_path / "nope"))
 
 
+@pytest.mark.skipif(os.name == "nt", reason="chmod 0 does not make a folder unreadable on Windows")
 def test_scan_unreadable_subfolder_is_reported(tmp_path):
     s = tmp_path / "s"
     write(s / "ok.txt", "x")

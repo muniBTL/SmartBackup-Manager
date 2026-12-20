@@ -41,6 +41,7 @@ def test_sanitize_computer_name():
     assert names.sanitize_computer_name(" .. ") == "Computer"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Mac-only: these names (? : \" |) cannot be created on Windows")
 def test_mac_only_names_are_stored_encoded_and_restored_exactly(tmp_path, dest):
     s = tmp_path / "Documents"
     odd = ["Q1:Q2 report.txt", "why?.txt", "sub:dir/inner|file.txt", 'say "hi".txt']
@@ -71,6 +72,7 @@ def test_mac_only_names_are_stored_encoded_and_restored_exactly(tmp_path, dest):
     assert (out2 / "TestMac" / "Documents" / "sub:dir" / "inner|file.txt").read_text() == "content 2"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="simulates Windows from a Mac: needs a ':' in a source file name")
 def test_restore_on_windows_keeps_look_alike_names(tmp_path, dest, monkeypatch):
     s = tmp_path / "Documents"
     write(s / "a:b.txt", "x")

@@ -81,6 +81,7 @@ def test_cancelled_backup_records_what_is_left_and_next_run_resumes(tmp_path, de
     assert sec["remaining"]["files"] == 0
 
 
+@pytest.mark.skipif(os.name == "nt", reason="simulates unplugging by renaming the drive folder, which Windows refuses while the manifest is open")
 def test_unplug_leaves_running_and_never_recreates_the_drive_folder(src, dest, monkeypatch, tmp_path):
     real = runner_mod.safe_copy
     parked = tmp_path / "parked"

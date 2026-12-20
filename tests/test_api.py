@@ -219,7 +219,7 @@ def test_failures_reveal_and_computer_name(client, app, src, dest, monkeypatch):
     monkeypatch.setattr(system, "reveal", shown.append)
     sid = client.get("/api/browse").json()["sources"][0]["id"]
     r = client.post("/api/reveal", json={"source_id": sid, "path": "a.txt"})
-    assert r.status_code == 200 and shown[0].endswith("TestMac/Documents/a.txt")
+    assert r.status_code == 200 and shown[0].replace("\\", "/").endswith("TestMac/Documents/a.txt")
     assert client.post("/api/reveal", json={"source_id": sid, "path": "nope.txt"}).status_code == 404
     assert client.post("/api/reveal", json={"source_id": sid, "path": "../../etc"}).status_code == 400
 

@@ -108,6 +108,7 @@ def test_cancel_mid_run_then_resume(tmp_path, dest):
     assert tree_hashes(data_dir(dest)) == tree_hashes(s)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="iCloud .icloud placeholders exist only on macOS")
 def test_exclusions_icloud_and_symlinks_not_copied(tmp_path, dest):
     s = tmp_path / "Documents"
     write(s / "keep.txt", "k")
@@ -219,6 +220,7 @@ def test_drive_full_mid_copy_fails_run(src, dest, monkeypatch):
     assert res["new_count"] == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="simulates unplugging by renaming the drive folder, which Windows refuses while the manifest is open")
 def test_drive_unplugged_mid_run(src, dest, monkeypatch, tmp_path):
     real = runner_mod.safe_copy
     calls = {"n": 0}

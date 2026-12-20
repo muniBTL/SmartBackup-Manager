@@ -436,6 +436,11 @@ Fixtures in `conftest.py` give a `src` folder, a `dest` "drive" and a fixed comp
 - Old versions are kept forever (`version_retention = "all"`); there is no pruning yet.
 - The backup is not encrypted.
 - Re-hashing a resumed partial reads its prefix back from the drive once (hash state cannot be saved).
+- **Windows:** `st_ctime` is the *creation* time there, not the change time, so the ctime check (§4.3) that
+  catches an edit whose modified date was put back does not work on Windows. Such an edit is backed up the next
+  time the file's size or date changes. The two tests for it are skipped on Windows, along with Mac-only tests
+  (names with `? : " |`, iCloud placeholders, chmod-unreadable folders, and unplug simulated by renaming the
+  drive folder). Everything else, including Compare and Copy / Merge, passes on Windows in the GitHub build.
 - Compare folders keeps its results in memory (one entry per file); very large trees (millions of files) use a
   lot of memory. Results are lost when the app closes; save the report to keep them.
 - Copy / Merge never deletes, so it cannot make an exact mirror (files only in the target stay).
