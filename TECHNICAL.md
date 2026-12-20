@@ -392,6 +392,15 @@ powershell -File packaging\windows\build_windows.ps1   # on Windows: dist\SmartB
 
 The UI folder (including `help/`) is bundled with `--add-data`, so new UI files need no packaging change.
 
+**Windows build on GitHub** (`.github/workflows/windows-build.yml`). Publishing a GitHub release starts it on
+`windows-latest`; you can also run it by hand from *Actions > Windows build > Run workflow* with a tag. It:
+1. Checks out the tag and runs the whole test suite on Windows with Python 3.12.
+2. Builds with `build_windows.ps1` (reusing a `.venv-win` it creates first).
+3. Starts the `.exe` with `--no-window --insecure-no-token` and checks that `/api/about` reports the tag's version.
+4. Attaches `SmartBackupManager-<version>-windows.zip` to the release (`gh release upload --clobber`).
+
+It cannot click through the window, so open the `.exe` on a real PC once per release.
+
 Test files: `test_units.py` (scanner, differ, copier, manifest), `test_scenarios.py` (full runs with fault injection:
 cancel, unplug, disk full, crash, changing files), `test_api.py` (HTTP flow), `test_cross_platform.py` (names,
 two computers, migration, Windows helpers), `test_resume.py` (part-way resume, lost records, ctime checks,

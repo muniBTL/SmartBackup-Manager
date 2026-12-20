@@ -48,6 +48,11 @@ python3 -m venv .venv
 
 ## Mac and Windows
 
+Release builds:
+- **Mac:** `./packaging/macos/build_macos.sh` builds the `.dmg`.
+- **Windows:** GitHub builds it. Publishing a release runs `.github/workflows/windows-build.yml`, which tests and
+  builds on Windows and attaches `SmartBackupManager-<version>-windows.zip` to the release.
+
 Everything that differs between the two systems is in two files:
 
 - [smartbackup/core/system/macos.py](smartbackup/core/system/macos.py): drives under /Volumes, Finder, `diskutil eject`, iCloud online-only files

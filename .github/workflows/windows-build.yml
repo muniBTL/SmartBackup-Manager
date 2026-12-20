@@ -1,0 +1,87 @@
+# Build the Windows program on a GitHub Windows machine and attach it to the release.
+#
+# Runs by itself when a release is published. To run it by hand (for example for an existing
+# release): GitHub > Actions > "Windows build" > Run workflow, and type the release tag (v1.2).
+#
+# Steps: run all tests on Windows -> build SmartBackupManager.exe with
+# packaging/windows/build_windows.ps1 -> start the .exe once to check it answers ->
+# zip the program folder -> attach SmartBackupManager-<version>-windows.zip to the release.
+name: Windows build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach to (for example v1.2)"
+        required: true
+
+permissions:
+  contents: write   # to attach the zip to the release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the tests on Windows
+        shell: pwsh
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -e ".[dev]"
+          python -m pytest -q
+
+      - name: Build SmartBackupManager.exe
+        shell: pwsh
+        run: |
+          # The script reuses .venv-win if it exists: make it with this Python 3.12.
+          python -m venv .venv-win
+          .\packaging\windows\build_windows.ps1
+
+      - name: Check the program starts
+        shell: pwsh
+        run: |
+          # The .exe has no console, so start it without a window or token and ask for /api/about.
+          $exe = "dist\SmartBackupManager\SmartBackupManager.exe"
+          $p = Start-Process $exe -ArgumentList "--no-window", "--port", "8765", "--insecure-no-token" -PassThru
+          $about = $null
+          for ($i = 0; $i -lt 60 -and -not $about; $i++) {
+            Start-Sleep -Seconds 1
+            try { $about = Invoke-RestMethod "http://127.0.0.1:8765/api/about" } catch { }
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $about) { throw "SmartBackupManager.exe did not answer within 60 seconds" }
+          Write-Host "Started OK: $($about.name) $($about.version) on $($about.os)"
+          $want = "$env:TAG".TrimStart("v")
+          if ($about.version -ne $want) { throw "The program says version $($about.version), but the tag is $env:TAG" }
+
+      - name: Zip the program
+        id: zip
+        shell: pwsh
+        run: |
+          $name = "SmartBackupManager-$("$env:TAG".TrimStart('v'))-windows.zip"
+          Compress-Archive -Path "dist\SmartBackupManager" -DestinationPath $name
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - name: Keep the zip with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.name }}
+
+      - name: Attach the zip to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$env:TAG" "${{ steps.zip.outputs.name }}" --clobber --repo "${{ github.repository }}"
