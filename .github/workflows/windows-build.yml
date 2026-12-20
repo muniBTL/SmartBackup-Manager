@@ -65,6 +65,8 @@ jobs:
             try { $about = Invoke-RestMethod "http://127.0.0.1:8765/api/about" } catch { }
           }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          $log = Join-Path $env:APPDATA "SmartBackup\app-output.log"
+          if (Test-Path $log) { Write-Host "--- app-output.log ---"; Get-Content $log -Tail 60 }
           if (-not $about) { throw "SmartBackupManager.exe did not answer within 60 seconds" }
           Write-Host "Started OK: $($about.name) $($about.version) on $($about.os)"
           $want = "$env:TAG".TrimStart("v")

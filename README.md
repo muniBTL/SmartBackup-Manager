@@ -33,8 +33,10 @@ The screens are plain HTML, CSS and JavaScript modules in `smartbackup/ui/`, wit
 
 - **1.2.1**: Windows now notices files whose contents were edited while their modified date was put back. It
   reads the NTFS change time; earlier versions read the creation time, which never moves. Existing Windows
-  backups upgrade without re-reading their files. The Windows program is now built and tested on GitHub for
-  each release.
+  backups upgrade without re-reading their files.
+  - **Fixed:** the Windows program closed straight away when opened, because a program with no console has no
+    output streams. Its output now goes to `%APPDATA%\SmartBackup\app-output.log`.
+  - The Windows program is now built and tested on GitHub for each release.
 - **1.2**: Copy / Merge after a comparison. Choose the direction (Source → Destination or Destination → Source)
   and what to copy (only missing files, only incomplete files, or merge all). A preview warns about files that
   would be replaced by an older or smaller version. The folders are compared again automatically afterwards.

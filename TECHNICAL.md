@@ -46,7 +46,8 @@ Backup Manager/
   README.md                      overview, CLI, API table, drive layout
   TECHNICAL.md                   this document
   packaging/
-    launcher.py                  PyInstaller entry → smartbackup.main.main()
+    launcher.py                  PyInstaller entry → smartbackup.main.main(); gives a windowed Windows .exe
+                                 output streams (→ %APPDATA%\SmartBackup\app-output.log)
     macos/build_macos.sh         builds dist/Smart Backup Manager.app and dist/SmartBackupManager-mac.dmg
     windows/build_windows.ps1    builds dist\SmartBackupManager\SmartBackupManager.exe
   smartbackup/
